@@ -19,7 +19,7 @@ import { vuAlt, vuArt, vuLimitsAlt, vuPlate, vuStrip } from './vu'
 import { cockpitAlt, cockpitArt, cockpitLimitsAlt, cockpitPlate, cockpitStrip } from './cockpit'
 import { panelAlt, panelArt, panelLimitsAlt, panelPlate, panelStrip } from './panel'
 import { nixieAlt, nixieArt, nixieLimitsAlt, nixiePlate, nixieStrip } from './nixie'
-import { ART_HEIGHT, EDGE_TOP, SPACER, STRIP_ART, STRIP_ZONE, ZONE_HEIGHT } from './card'
+import { ART_HEIGHT, EDGE_TOP, SPACER, STRIP_ART, STRIP_WINDOW, STRIP_ZONE, ZONE_HEIGHT } from './card'
 import type { Gauge } from './card'
 import { branchLabel, detectProject, hexOf, monogram, projectAlt, sameProject } from './project'
 import { ARRIVAL_MS, CLASSIC_END, LIFT, TAB_STYLE, classicTop, lift, projectRoom, tabbedArt, updateAlt, updateTab, updateWords } from './tab'
@@ -2102,17 +2102,22 @@ export const register: Register = on => {
           return (
             <Box flexDirection="column">
               <Box position="relative" marginBottom={-BLEED_Y}>
-                {/* Laid exactly as the full card is, which keeps its place at any zoom: the art in a box a row past
-                    the zone above and below, the plate from the same top. */}
-                <Box position="absolute" top={-BLEED_Y} bottom={-BLEED_Y} left={-BLEED_X} right={SCENE_STOP} overflow="hidden">
-                  <Box flexDirection="row" flexWrap="nowrap">
+                {/* Laid from the same top as the full card's drawings, but each in a box that ends on the card's bottom
+                    edge and crops it there: what hangs below the app's box lets the band scroll. A spacer gives
+                    each box its height, and the plate's box its width. */}
+                <Box position="absolute" top={-BLEED_Y} left={-BLEED_X} right={SCENE_STOP} overflow="hidden" flexDirection="row">
+                  <Svg source={gap(1, STRIP_WINDOW)} alt="Band" width={1} height={STRIP_WINDOW} />
+                  <Box position="absolute" top={0} left={0} flexDirection="row" flexWrap="nowrap">
                     <Box flexShrink={0}>
                       <Svg source={s.art.source} alt={proj ? `${projectAlt(proj)}. ${said}` : said} width={s.art.width} height={STRIP_ART} isInteractive />
                     </Box>
                   </Box>
                 </Box>
-                <Box position="absolute" top={-BLEED_Y} right={-BLEED_X}>
-                  <Svg source={s.plate.source} alt={note ? updateAlt(note) : 'Band'} width={s.plate.width} height={s.plate.height} />
+                <Box position="absolute" top={-BLEED_Y} right={-BLEED_X} overflow="hidden" flexDirection="row">
+                  <Svg source={gap(s.plate.width, STRIP_WINDOW)} alt="Band" width={s.plate.width} height={STRIP_WINDOW} />
+                  <Box position="absolute" top={0} right={0}>
+                    <Svg source={s.plate.source} alt={note ? updateAlt(note) : 'Band'} width={s.plate.width} height={s.plate.height} />
+                  </Box>
                 </Box>
                 <Svg source={gap(16, STRIP_ZONE)} alt="Band" width={16} height={STRIP_ZONE} />
                 {/* The key row at the strip's right end, the update notice's press first, centred in the zone and raised onto the strip's middle. */}

@@ -21,12 +21,14 @@ export const ZONE_HEIGHT = 82
 /** A transparent drawing that only gives the zone its height. */
 export const SPACER = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="${ZONE_HEIGHT}" viewBox="0 0 16 ${ZONE_HEIGHT}"><rect width="16" height="${ZONE_HEIGHT}" fill="#000" fill-opacity="0"/></svg>`
 
-// The compact card, the strip. The app never draws a band under 44 px (measured in the desktop app, 2026-12-10),
-// and that floor does not grow with the app's zoom as drawings do: a strip any lower was centred in the taller
-// box, missed its edges and scrolled. So the strip's zone keeps its card a little over the floor: a card is 11 px
-// taller than its zone (82 gives 93), and its drawing 30 px taller, as far above and below as the full card's.
+// The compact card, the strip, measured in the desktop app (2026-12-10, at 1.2x zoom): under a zone of 34 px the
+// app's box is 44 px tall, and a drawing laid as the full card's are starts EDGE_TOP above it. What a drawing
+// keeps below the card hangs under the box and lets the band scroll, so the band crops a strip's drawings at the
+// card's bottom edge (STRIP_WINDOW). A lower zone is no use: the app does not draw a band under about 44 px.
 export const STRIP_ZONE = 34
-export const STRIP_HEIGHT = STRIP_ZONE + CARD_HEIGHT - ZONE_HEIGHT
+export const STRIP_HEIGHT = STRIP_ZONE + 10
+/** How much of a strip's drawing the band shows: from its top to the card's bottom edge. */
+export const STRIP_WINDOW = EDGE_TOP + STRIP_HEIGHT
 /** A drawing's height for a card `h` px tall. */
 export const artHeight = (h: number) => h + ART_HEIGHT - CARD_HEIGHT
 /** A strip's drawing's full height, as `ART_HEIGHT` is the full card's. */
