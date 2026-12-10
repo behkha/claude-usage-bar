@@ -3,13 +3,13 @@ Goal: a compact view of every mode, and a button that toggles between compact an
 Mockups: claude.ai/artifact/LkdvhhwPm5r8PY3tyT4J1z (page.html), research.html. Merged to main e0ab725.
 
 ## Approved by the owner (2026-12-10)
-1. **Strip**, one row (37 px designed, 43 px in the app), all four meters in the mode's own instrument.
+1. **Strip**, one row (37 px designed, 45 px built: the app's floor is 44), all four meters in the mode's own instrument.
 2. **Rail key** toggle: ⊖ as the rail's last key in full, ⊕ as the row's last key in compact. While Claude FM
    plays, its key is the equalizer over a blank Button.
 3. **Fold into the strip**: project leads, update notice before the keys; under 600 px branch and version go.
 
 ## Built (branch claude/beautiful-hawking-065027, merged to main)
-- card.ts: `leftEnd`/`rightEnd` take `height`, `top`, rule `inset`; STRIP_HEIGHT 43, STRIP_TOP 6, STRIP_ZONE 26.
+- card.ts: `leftEnd`/`rightEnd` take `height` and the rule's `inset`; STRIP_ZONE 34, STRIP_HEIGHT 45.
   RAIL moved here; short/clock/dollars moved to instruments.ts (glass.ts re-exports) to avoid an import cycle.
 - strip.ts: meters, lay (context always kept), the frame, folded project, notice lamp, Panel's key caps.
 - `<mode>Strip` in each mode file, ported from mockups.ts; reuses VU `edgewise`, Nixie `tube`/`in13`/`lamp`,
@@ -29,12 +29,12 @@ Mockups: claude.ai/artifact/LkdvhhwPm5r8PY3tyT4J1z (page.html), research.html. M
 - Picture check (subagent): all nine strips match page.html; full cards changed only in the rail (⊖, Panel cap).
 - Review fixed: the project folds down (branch, name, monogram) so the context keeps 120 px; toggle glyph.
 
-## Seen in the app (owner's screenshot, 2026-12-10, Tuner at ~611 px) and fixed
-- Keys stood 41 px apart, not 26: KEY = 41. The app's box under a 26 px zone is 44 px tall and the drawing starts
-  6 px above it: STRIP_HEIGHT 44, STRIP_TOP 6 (card.ts takes `top`). The plate stood 6 px higher and larger than
-  the left end: it now sits in a box as tall as the art's. Key row brought down 2 px (KEY_DROP).
+## Seen in the app (owner's screenshots, 2026-12-10) and what they showed
+- Keys stand 41 px apart at default zoom (KEY). The app never draws a band under 44 px, and that floor does not
+  scale with the app's zoom as drawings and Buttons do (a 1.2x window: keys 49 px apart, drawings 1.2x). A lower
+  strip was centred in the taller box, missed its edges and scrolled; cropping boxes and odd heights did not cure it.
+- So: STRIP_ZONE 34 gives a 45 px card (zone + 11), its drawing 64 px (zone + 30), laid exactly like the full card.
 
 ## Left / not verified
-- Scroll fix: window is 43 px; drawings ran ~10 px below and scrolled it; 60 px drawings showed 1.14x scaled.
-  Now 56 px drawings cropped at the card's bottom (STRIP_WINDOW); plate box as wide as the plate; key row
-  laid KEY_TOP px from the drawings' top, not centred in the zone (it spilled). Not yet seen in the app.
+- Not seen in the app since the 45 px change: no scrolling, both edges showing, keys centred, Panel's caps,
+  the equalizer on Claude FM's key. No picture of Classic's strip. Main is ahead of GitHub (unpushed).

@@ -15,7 +15,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { ART_HEIGHT, CARD_HEIGHT, EDGE_SIDE, EDGE_TOP, STRIP_ART, STRIP_HEIGHT, STRIP_TOP } from '../hooks/card'
+import { ART_HEIGHT, CARD_HEIGHT, EDGE_SIDE, EDGE_TOP, STRIP_ART, STRIP_HEIGHT } from '../hooks/card'
 import type { Gauge } from '../hooks/card'
 import { clusterArt, clusterCentre, clusterPlate, clusterStrip } from '../hooks/cluster'
 import { RAIL, glassArt, glassPlate, glassStrip } from '../hooks/glass'
@@ -320,8 +320,8 @@ const stripHtml = (p: Placed) => {
   return (
     `<div style="position:absolute;left:${p.left}px;top:${p.top}px;width:${p.width}px;height:${H}px;overflow:hidden">` +
     // The art stops under the plate, as the band's does (8 cells short of its right end), so the plate's corners are its own.
-    `<div style="position:absolute;top:${-STRIP_TOP}px;left:${-EDGE_SIDE}px;right:${STRIP_ART_STOP}px;height:${STRIP_ART}px;overflow:hidden">${img(strip.art.source, strip.art.width, STRIP_ART, 'max-width:none')}</div>` +
-    img(strip.plate.source, strip.plate.width, strip.plate.height, `position:absolute;top:${-STRIP_TOP}px;right:${-EDGE_SIDE}px`) +
+    `<div style="position:absolute;top:${-EDGE_TOP}px;left:${-EDGE_SIDE}px;right:${STRIP_ART_STOP}px;height:${STRIP_ART}px;overflow:hidden">${img(strip.art.source, strip.art.width, STRIP_ART, 'max-width:none')}</div>` +
+    img(strip.plate.source, strip.plate.width, strip.plate.height, `position:absolute;top:${-EDGE_TOP}px;right:${-EDGE_SIDE}px`) +
     (label ? img(label, strip.inner, H, 'position:absolute;top:0;right:0') : '') +
     img(stripKeys(p, strip.inner, strip.ink), strip.inner, H, 'position:absolute;top:0;right:0') +
     '</div>'

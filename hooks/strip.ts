@@ -14,7 +14,7 @@
 // pictures both lay a strip out through `stripCard`.
 
 import type { UsageBarNotice, UsageBarProject } from '../types'
-import { EDGE_SIDE, STRIP_HEIGHT, STRIP_TOP, leftEnd, rightEnd } from './card'
+import { EDGE_SIDE, STRIP_HEIGHT, leftEnd, rightEnd } from './card'
 import type { Gauge } from './card'
 import { MONO, SANS, T, cl, clock, dollars, esc, f } from './instruments'
 import { textWidth } from './measure'
@@ -106,7 +106,7 @@ export type StripDraw = (n: StripNumbers, f: StripFrame) => StripDrawing
 
 // ---------- the key row ----------
 
-/** One key of the row: the app's button, a glyph with its padding, 41 px apart as measured in the desktop app; each key is kept at least this wide. */
+/** One key of the row: the app's button, a glyph with its padding, 41 px apart as measured in the desktop app at its default zoom; each key is kept at least this wide. */
 export const KEY = 41
 /** The room right of the last key, and left of the first. */
 export const KEY_PAD = 5
@@ -206,8 +206,8 @@ export function stripCard(draw: StripDraw, i: StripInput): StripCard {
     }
 
   return {
-    art: { source: leftEnd(i.width, d.ground, art, { defs: d.defs, edge: d.edge, height: H, top: STRIP_TOP, below: 7 }), width: i.width },
-    plate: rightEnd(inner, noticeW, d.ground, plate, { defs: d.defs, edge: d.edge, rule: d.rule, height: H, top: STRIP_TOP, below: 7, inset: 9 }),
+    art: { source: leftEnd(i.width, d.ground, art, { defs: d.defs, edge: d.edge, height: H }), width: i.width },
+    plate: rightEnd(inner, noticeW, d.ground, plate, { defs: d.defs, edge: d.edge, rule: d.rule, height: H, inset: 9 }),
     inner,
     printsNotice: !!d.light,
     notice: words,
