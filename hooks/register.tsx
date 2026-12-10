@@ -145,7 +145,7 @@ const pollScene = async ($: EngineInterface) => {
 }
 
 // The compact view: one switch for every mode and every session, kept as the mode is. The toggle key is the rail's
-// last in the full card (▂, to the low card) and the row's last in the strip (▆, back to the tall one): the same
+// last in the full card (⊖, to the strip) and the row's last in the strip (⊕, back to the full card): the same
 // corner in both. The picker opens at full height from a strip, and the strip comes back once it closes.
 const COMPACT_STORE = 'compact'
 const toggleCompact = async ($: EngineInterface) => {
@@ -1966,10 +1966,10 @@ export const register: Register = on => {
           <Text dimColor>♪</Text>
         </Button>
       )
-      // The toggle shows the size it leads to: ▂ the strip, ▆ the full card.
+      // The toggle shows the size it leads to: ⊖ the strip, ⊕ the full card.
       const sizeButton = (
         <Button key="usage-bar-size" plain onPress={() => void toggleCompact($)}>
-          <Text dimColor>{compactOn ? '▆' : '▂'}</Text>
+          <Text dimColor>{compactOn ? '⊕' : '⊖'}</Text>
         </Button>
       )
       const familyButton =

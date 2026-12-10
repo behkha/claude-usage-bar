@@ -30,7 +30,7 @@ In a terminal the band is a few lines of text meters.
 
 ### Compact
 
-Every mode has a compact view: a strip one row of buttons tall, with all four meters in the mode's own style, then cost, time and turns where there is room. Press **▂**, the last key of the card's rail, to fold the card into the strip; press **▆**, the last key of the strip's row, to open it again. The key stands in the same corner in both. The choice holds for every mode and every session.
+Every mode has a compact view: a strip one row of buttons tall, with all four meters in the mode's own style, then cost, time and turns where there is room. Press **⊖**, the last key of the card's rail, to fold the card into the strip; press **⊕**, the last key of the strip's row, to open it again. The key stands in the same corner in both. The choice holds for every mode and every session.
 
 ![The Glass strip at four widths: at rest, hot with Claude FM playing, with the project and the update folded in, and before the first reading](docs/images/glass-compact.png)
 

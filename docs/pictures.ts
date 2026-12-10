@@ -278,9 +278,9 @@ const modeGlyph = (mode: Mode) =>
 // Drawn round 27, 46.5, 66 and 85.5, then raised to where the app stands them: their centres measured at 20.5, 40 and
 // 60, and the toggle a row below, where the row kept for Claude FM's equalizer stood.
 const RAIL_RISE = 6.5
-/** The toggle's faces: in the full card the low card it leads to, in the strip the tall one. */
-const TO_STRIP = '▂'
-const TO_FULL = '▆'
+/** The toggle's faces: in the full card "less", to the strip; in the strip "more", to the full card. */
+const TO_STRIP = '⊖'
+const TO_FULL = '⊕'
 const railButtons = (mode: Mode) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${RAIL}" height="${CARD_HEIGHT}" viewBox="0 0 ${RAIL} ${CARD_HEIGHT}" font-family="-apple-system,system-ui,sans-serif" fill="#9a9a9a"><g transform="translate(0 -${RAIL_RISE})">` +
   '<text x="16" y="31" font-size="12" text-anchor="middle">3▸</text>' +

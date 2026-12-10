@@ -4,7 +4,7 @@ Mockups: claude.ai/artifact/LkdvhhwPm5r8PY3tyT4J1z (page.html), research.html. M
 
 ## Approved by the owner (2026-12-10)
 1. **Strip**, one row (37 px designed, 44 px in the app), all four meters in the mode's own instrument.
-2. **Rail key** toggle: ▂ as the rail's last key in full, ▆ as the row's last key in compact. While Claude FM
+2. **Rail key** toggle: ⊖ as the rail's last key in full, ⊕ as the row's last key in compact. While Claude FM
    plays, its key is the equalizer over a blank Button.
 3. **Fold into the strip**: project leads, update notice before the keys; under 600 px branch and version go.
 
@@ -17,7 +17,7 @@ Mockups: claude.ai/artifact/LkdvhhwPm5r8PY3tyT4J1z (page.html), research.html. M
 - register.tsx: `compact` atom + store key `compact`, `toggleCompact` (onPress only), `pollCompact`;
   `low = compact && !picker open`; strip tree with key row; Classic one-line strip; FM key = equalizer.
 - panel.ts `railRows` gains the toggle row (fm + 19.5); the only full-card drawing that changed.
-- docs/pictures.ts: `<mode>-compact.png` per card mode; full rails show ▂. README updated.
+- docs/pictures.ts: `<mode>-compact.png` per card mode; full rails show ⊖. README updated.
 
 ## Decisions (mine)
 - Strip keys kept at least KEY px wide by a spacer, so the plate knows where they stand.
@@ -26,7 +26,7 @@ Mockups: claude.ai/artifact/LkdvhhwPm5r8PY3tyT4J1z (page.html), research.html. M
 
 ## Checks (2026-12-10)
 - Full cards byte-identical to before except Panel's plate; tsc clean; validate passes (icon warning).
-- Picture check (subagent): all nine strips match page.html; full cards changed only in the rail (▂, Panel cap).
+- Picture check (subagent): all nine strips match page.html; full cards changed only in the rail (⊖, Panel cap).
 - Review fixed: the project folds down (branch, name, monogram) so the context keeps 120 px; toggle glyph.
 - Kept as in the mockup: Tuner's strip has no cost/time/turns; Cluster's drive word outlasts the limits.
 
