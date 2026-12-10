@@ -28,7 +28,6 @@ Mockups: claude.ai/artifact/LkdvhhwPm5r8PY3tyT4J1z (page.html), research.html. M
 - Full cards byte-identical to before except Panel's plate; tsc clean; validate passes (icon warning).
 - Picture check (subagent): all nine strips match page.html; full cards changed only in the rail (⊖, Panel cap).
 - Review fixed: the project folds down (branch, name, monogram) so the context keeps 120 px; toggle glyph.
-- Kept as in the mockup: Tuner's strip has no cost/time/turns; Cluster's drive word outlasts the limits.
 
 ## Seen in the app (owner's screenshot, 2026-12-10, Tuner at ~611 px) and fixed
 - Keys stood 41 px apart, not 26: KEY = 41. The app's box under a 26 px zone is 44 px tall and the drawing starts
@@ -37,5 +36,5 @@ Mockups: claude.ai/artifact/LkdvhhwPm5r8PY3tyT4J1z (page.html), research.html. M
 
 ## Left / not verified
 - Scroll fix: window is 43 px; drawings ran ~10 px below and scrolled it; 60 px drawings showed 1.14x scaled.
-  Now 56 px drawings cropped at the card's bottom (STRIP_WINDOW); keys raised 6 px. Not yet seen in the app.
-- No picture of Classic's strip. LCD strip with a notice: the screen ends ~6 px before the lamp (cosmetic).
+  Now 56 px drawings cropped at the card's bottom (STRIP_WINDOW); plate box as wide as the plate; key row
+  laid KEY_TOP px from the drawings' top, not centred in the zone (it spilled). Not yet seen in the app.

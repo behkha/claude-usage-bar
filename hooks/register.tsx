@@ -157,8 +157,12 @@ const pollCompact = async ($: EngineInterface) => {
   const stored = await $.store.get(COMPACT_STORE).catch(() => undefined)
   if (typeof stored === 'boolean' && stored !== (await read($, compact))) await update($, compact, () => stored)
 }
-/** The px under a strip's key row: centred in the zone, the row stood 4 px below the strip's middle (measured in the app), and this raises it. */
-const KEY_LIFT = 8
+/**
+ * The px above a strip's key row, from the top of the strip's drawings: the row is laid from there, not centred in
+ * the zone, where a row taller than the zone spilled out and scrolled the band. A key's glyph stands about 10 px
+ * under its Button's top (the rail's rows are 19.5 px apart), and the strip's middle is STRIP_TOP + 21.5 down.
+ */
+const KEY_TOP = 18
 
 // The band's width is given in cells of the code font, not in pixels, and the
 // font's advance is not known here. So the card is drawn for the widest the
@@ -2110,14 +2114,16 @@ export const register: Register = on => {
                   </Box>
                 </Box>
                 <Box position="absolute" top={-BLEED_Y} right={-BLEED_X} overflow="hidden" flexDirection="row">
-                  <Svg source={gap(1, STRIP_WINDOW)} alt="Band" width={1} height={STRIP_WINDOW} />
+                  {/* The spacer is the plate's own width: the box takes its size from it, and crops the plate to it. */}
+                  <Svg source={gap(s.plate.width, STRIP_WINDOW)} alt="Band" width={s.plate.width} height={STRIP_WINDOW} />
                   <Box position="absolute" top={0} right={0}>
                     <Svg source={s.plate.source} alt={note ? updateAlt(note) : 'Band'} width={s.plate.width} height={s.plate.height} />
                   </Box>
                 </Box>
                 <Svg source={gap(16, STRIP_ZONE)} alt="Band" width={16} height={STRIP_ZONE} />
-                {/* The key row at the strip's right end, the update notice's press first, raised onto the strip's middle. */}
-                <Box position="absolute" top={0} bottom={0} right={-1} flexDirection="column" justifyContent="center">
+                {/* The key row at the strip's right end, the update notice's press first, laid from the top of the strip's drawings. */}
+                <Box position="absolute" top={-BLEED_Y} right={-1} flexDirection="column" alignItems="flex-end">
+                  <Svg source={gap(1, KEY_TOP)} alt="Band" width={1} height={KEY_TOP} />
                   <Box flexDirection="row" alignItems="center">
                     {note && s.notice ? (
                       <Button key="usage-bar-update" plain onPress={takeUpdate}>
@@ -2137,7 +2143,6 @@ export const register: Register = on => {
                     {key(sizeButton)}
                     <Svg source={gap(KEY_PAD, 1)} alt="Band" width={KEY_PAD} height={1} />
                   </Box>
-                  <Svg source={gap(1, KEY_LIFT)} alt="Band" width={1} height={KEY_LIFT} />
                 </Box>
               </Box>
               {familyList}
