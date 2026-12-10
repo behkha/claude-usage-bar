@@ -21,15 +21,20 @@ export const ZONE_HEIGHT = 82
 /** A transparent drawing that only gives the zone its height. */
 export const SPACER = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="${ZONE_HEIGHT}" viewBox="0 0 16 ${ZONE_HEIGHT}"><rect width="16" height="${ZONE_HEIGHT}" fill="#000" fill-opacity="0"/></svg>`
 
-// The compact card, the strip, measured in the desktop app (2026-12-10): a zone of 26 px gives a card 44 px tall,
-// the least the app draws a band, and its drawing starts 6 px above the card, not 9 as the full card's does.
+// The compact card, the strip, measured in the desktop app (2026-12-10): under a zone of 26 px the app shows the
+// band in a window 43 px tall, the least it draws one, and a drawing laid as the full card's are starts 6 px above
+// it. Anything below that window scrolls the band, so the band crops a strip's drawings at the card's bottom edge
+// (STRIP_WINDOW). The drawings themselves are 56 px tall: drawn 60 tall, the app showed them scaled up 1.14 times.
 export const STRIP_ZONE = 26
-export const STRIP_HEIGHT = 44
+export const STRIP_HEIGHT = 43
 export const STRIP_TOP = 6
-/** A drawing's height for a card `h` px tall that starts `top` px above it: as much to spare below as the full card's. */
-export const artHeight = (h: number, top = EDGE_TOP) => top + h + ART_HEIGHT - CARD_HEIGHT - EDGE_TOP
-/** A strip's drawing's full height, as `ART_HEIGHT` is the full card's. */
-export const STRIP_ART = artHeight(STRIP_HEIGHT, STRIP_TOP)
+/** The px a drawing keeps below its card: the full card's spare, and none for the strip. */
+const BELOW = ART_HEIGHT - CARD_HEIGHT - EDGE_TOP
+/** A drawing's height for a card `h` px tall that starts `top` px above it and keeps `below` px under it. */
+export const artHeight = (h: number, top = EDGE_TOP, below = BELOW) => top + h + below
+/** A strip's drawing's full height, 7 px to spare below the card; and how much of it the band shows, to the card's bottom edge. */
+export const STRIP_ART = artHeight(STRIP_HEIGHT, STRIP_TOP, 7)
+export const STRIP_WINDOW = STRIP_TOP + STRIP_HEIGHT
 
 // Half a pixel inside the measured edges, so a small error shows as a sliver of the card and never as a square tip of art.
 const topOf = (top: number) => top + 0.5
@@ -69,10 +74,10 @@ export type Gauge = { percent: number; pace: number | null; left: string | null;
  * that fills the card, the two left corners cut, and a hairline of `edge` round them. `head` goes before the
  * drawing's defs: a mode's `<style>`. `height` is the card's and `top` how far above it the drawing starts: the strip's for a compact card.
  */
-export const leftEnd = (width: number, ground: string, body: string, o: { defs?: string; edge: string; head?: string; height?: number; top?: number }) => {
+export const leftEnd = (width: number, ground: string, body: string, o: { defs?: string; edge: string; head?: string; height?: number; top?: number; below?: number }) => {
   const h = o.height ?? CARD_HEIGHT
   const t = o.top ?? EDGE_TOP
-  const A = artHeight(h, t)
+  const A = artHeight(h, t, o.below)
   return (
     // `slice` from the top left: where the app gives the drawing a narrower box, it is cropped at the right, never scaled to fit.
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${A}" viewBox="0 0 ${width} ${A}" preserveAspectRatio="xMinYMin slice">${o.head ?? ''}<defs>${o.defs ?? ''}<clipPath id="cut"><path d="${cutLeft(width, h, t)}"/></clipPath></defs>` +
@@ -86,11 +91,11 @@ export const leftEnd = (width: number, ground: string, body: string, o: { defs?:
  * a `ground`, the two right corners cut, a hairline of `edge` round them, and a `rule` at `rail`, where the
  * band's buttons begin. `height` is the card's, and the rule stops `inset` px short of its top and bottom edges.
  */
-export const rightEnd = (inner: number, rail: number, ground: string, body: string, o: { defs?: string; edge: string; rule: string; head?: string; height?: number; top?: number; inset?: number }) => {
+export const rightEnd = (inner: number, rail: number, ground: string, body: string, o: { defs?: string; edge: string; rule: string; head?: string; height?: number; top?: number; below?: number; inset?: number }) => {
   const width = inner + EDGE_SIDE
   const h = o.height ?? CARD_HEIGHT
   const t = o.top ?? EDGE_TOP
-  const A = artHeight(h, t)
+  const A = artHeight(h, t, o.below)
   const inset = o.inset ?? 10
   return {
     source:

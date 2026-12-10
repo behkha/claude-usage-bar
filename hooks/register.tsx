@@ -19,7 +19,7 @@ import { vuAlt, vuArt, vuLimitsAlt, vuPlate, vuStrip } from './vu'
 import { cockpitAlt, cockpitArt, cockpitLimitsAlt, cockpitPlate, cockpitStrip } from './cockpit'
 import { panelAlt, panelArt, panelLimitsAlt, panelPlate, panelStrip } from './panel'
 import { nixieAlt, nixieArt, nixieLimitsAlt, nixiePlate, nixieStrip } from './nixie'
-import { ART_HEIGHT, EDGE_TOP, SPACER, STRIP_ART, STRIP_ZONE, ZONE_HEIGHT } from './card'
+import { ART_HEIGHT, EDGE_TOP, SPACER, STRIP_ART, STRIP_WINDOW, STRIP_ZONE, ZONE_HEIGHT } from './card'
 import type { Gauge } from './card'
 import { branchLabel, detectProject, hexOf, monogram, projectAlt, sameProject } from './project'
 import { ARRIVAL_MS, CLASSIC_END, LIFT, TAB_STYLE, classicTop, lift, projectRoom, tabbedArt, updateAlt, updateTab, updateWords } from './tab'
@@ -157,8 +157,8 @@ const pollCompact = async ($: EngineInterface) => {
   const stored = await $.store.get(COMPACT_STORE).catch(() => undefined)
   if (typeof stored === 'boolean' && stored !== (await read($, compact))) await update($, compact, () => stored)
 }
-/** The px under a strip's key row: the row centred in the zone stood 2 px above the 44 px strip's middle (measured in the app), and this brings it down. */
-const KEY_DROP = 4
+/** The px under a strip's key row: centred in the zone, the row stood 4 px below the strip's middle (measured in the app), and this raises it. */
+const KEY_LIFT = 8
 
 // The band's width is given in cells of the code font, not in pixels, and the
 // font's advance is not known here. So the card is drawn for the widest the
@@ -2099,23 +2099,25 @@ export const register: Register = on => {
           return (
             <Box flexDirection="column">
               <Box position="relative" marginBottom={-BLEED_Y}>
-                <Box position="absolute" top={-BLEED_Y} bottom={-BLEED_Y} left={-BLEED_X} right={SCENE_STOP} overflow="hidden">
-                  <Box flexDirection="row" flexWrap="nowrap">
+                {/* Both drawings in boxes exactly as tall as they are, by a spacer, and cropped to it: nothing reaches
+                    below the strip's window, where it would scroll the band. */}
+                <Box position="absolute" top={-BLEED_Y} left={-BLEED_X} right={SCENE_STOP} overflow="hidden" flexDirection="row">
+                  <Svg source={gap(1, STRIP_WINDOW)} alt="Band" width={1} height={STRIP_WINDOW} />
+                  <Box position="absolute" top={0} left={0} flexDirection="row" flexWrap="nowrap">
                     <Box flexShrink={0}>
                       <Svg source={s.art.source} alt={proj ? `${projectAlt(proj)}. ${said}` : said} width={s.art.width} height={STRIP_ART} />
                     </Box>
                   </Box>
                 </Box>
-                {/* In a box as tall as the art's, so the app gives both drawings the same height and they meet. */}
-                <Box position="absolute" top={-BLEED_Y} bottom={-BLEED_Y} right={-BLEED_X} overflow="hidden">
-                  <Box flexShrink={0}>
+                <Box position="absolute" top={-BLEED_Y} right={-BLEED_X} overflow="hidden" flexDirection="row">
+                  <Svg source={gap(1, STRIP_WINDOW)} alt="Band" width={1} height={STRIP_WINDOW} />
+                  <Box position="absolute" top={0} right={0}>
                     <Svg source={s.plate.source} alt={note ? updateAlt(note) : 'Band'} width={s.plate.width} height={s.plate.height} />
                   </Box>
                 </Box>
                 <Svg source={gap(16, STRIP_ZONE)} alt="Band" width={16} height={STRIP_ZONE} />
-                {/* The key row at the strip's right end, the update notice's press first, brought down onto the strip's middle. */}
+                {/* The key row at the strip's right end, the update notice's press first, raised onto the strip's middle. */}
                 <Box position="absolute" top={0} bottom={0} right={-1} flexDirection="column" justifyContent="center">
-                  <Svg source={gap(1, KEY_DROP)} alt="Band" width={1} height={KEY_DROP} />
                   <Box flexDirection="row" alignItems="center">
                     {note && s.notice ? (
                       <Button key="usage-bar-update" plain onPress={takeUpdate}>
@@ -2135,6 +2137,7 @@ export const register: Register = on => {
                     {key(sizeButton)}
                     <Svg source={gap(KEY_PAD, 1)} alt="Band" width={KEY_PAD} height={1} />
                   </Box>
+                  <Svg source={gap(1, KEY_LIFT)} alt="Band" width={1} height={KEY_LIFT} />
                 </Box>
               </Box>
               {familyList}

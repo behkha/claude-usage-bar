@@ -206,8 +206,8 @@ export function stripCard(draw: StripDraw, i: StripInput): StripCard {
     }
 
   return {
-    art: { source: leftEnd(i.width, d.ground, art, { defs: d.defs, edge: d.edge, height: H, top: STRIP_TOP }), width: i.width },
-    plate: rightEnd(inner, noticeW, d.ground, plate, { defs: d.defs, edge: d.edge, rule: d.rule, height: H, top: STRIP_TOP, inset: 9 }),
+    art: { source: leftEnd(i.width, d.ground, art, { defs: d.defs, edge: d.edge, height: H, top: STRIP_TOP, below: 7 }), width: i.width },
+    plate: rightEnd(inner, noticeW, d.ground, plate, { defs: d.defs, edge: d.edge, rule: d.rule, height: H, top: STRIP_TOP, below: 7, inset: 9 }),
     inner,
     printsNotice: !!d.light,
     notice: words,
