@@ -14,7 +14,7 @@
 // pictures both lay a strip out through `stripCard`.
 
 import type { UsageBarNotice, UsageBarProject } from '../types'
-import { EDGE_SIDE, STRIP_HEIGHT, leftEnd, rightEnd } from './card'
+import { EDGE_SIDE, STRIP_HEIGHT, STRIP_TOP, leftEnd, rightEnd } from './card'
 import type { Gauge } from './card'
 import { MONO, SANS, T, cl, clock, dollars, esc, f } from './instruments'
 import { textWidth } from './measure'
@@ -106,8 +106,8 @@ export type StripDraw = (n: StripNumbers, f: StripFrame) => StripDrawing
 
 // ---------- the key row ----------
 
-/** One key of the row: the app's button, a glyph with its padding; each key is kept at least this wide. */
-export const KEY = 26
+/** One key of the row: the app's button, a glyph with its padding, 41 px apart as measured in the desktop app; each key is kept at least this wide. */
+export const KEY = 41
 /** The room right of the last key, and left of the first. */
 export const KEY_PAD = 5
 /** The room a plain Button keeps right of its text, measured in the desktop app (register.tsx's update label). */
@@ -202,12 +202,12 @@ export function stripCard(draw: StripDraw, i: StripInput): StripCard {
   if (d.light)
     for (let k = 0; k < keyCount(i.family); k++) {
       const cx = keyCentre(inner, k)
-      plate += `<rect x="${cx - 11}" y="${f(H / 2 - 10.5)}" width="22" height="21" rx="4" fill="#1b1b1c" stroke="#000"/><rect x="${cx - 11}" y="${f(H / 2 - 10.5)}" width="22" height="21" rx="4" fill="none" stroke="${k === 0 ? '#2f6fe4' : '#6a6a64'}" stroke-opacity=".8" stroke-width=".8"/>`
+      plate += `<rect x="${cx - 13}" y="${f(H / 2 - 11.5)}" width="26" height="23" rx="5" fill="#1b1b1c" stroke="#000"/><rect x="${cx - 13}" y="${f(H / 2 - 11.5)}" width="26" height="23" rx="5" fill="none" stroke="${k === 0 ? '#2f6fe4' : '#6a6a64'}" stroke-opacity=".8" stroke-width=".8"/>`
     }
 
   return {
-    art: { source: leftEnd(i.width, d.ground, art, { defs: d.defs, edge: d.edge, height: H }), width: i.width },
-    plate: rightEnd(inner, noticeW, d.ground, plate, { defs: d.defs, edge: d.edge, rule: d.rule, height: H, inset: 8 }),
+    art: { source: leftEnd(i.width, d.ground, art, { defs: d.defs, edge: d.edge, height: H, top: STRIP_TOP }), width: i.width },
+    plate: rightEnd(inner, noticeW, d.ground, plate, { defs: d.defs, edge: d.edge, rule: d.rule, height: H, top: STRIP_TOP, inset: 9 }),
     inner,
     printsNotice: !!d.light,
     notice: words,

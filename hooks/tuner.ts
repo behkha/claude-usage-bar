@@ -234,6 +234,8 @@ export const tunerLimitsAlt = (i: TunerInput) => {
 /** The compact card: the strip is the dial, its scale in tokens with the amber needle and its backlight; each limit keeps a needle and the hollow pace pointer. */
 export const tunerStrip: StripDraw = (n, { W, H, ctl }) => {
   const mid = H / 2
+  // The dial: its needle head (2) to its labels (29) centred on the strip.
+  const dy = mid - 14
   const ms = meters(n)
   const lims = ms.slice(1)
   const limW = 90
@@ -247,16 +249,16 @@ export const tunerStrip: StripDraw = (n, { W, H, ctl }) => {
   const at = (tokens: number) => x0 + ((x1 - x0 - 8) * tokens) / window
   let s = ''
   const step = window / 50
-  for (let k = 0; k <= 50; k++) s += `<line x1="${f(at(k * step))}" y1="5" x2="${f(at(k * step))}" y2="${k % 5 === 0 ? 12 : 8.5}" stroke="${CREAM}" stroke-opacity="${k % 5 === 0 ? 0.9 : 0.5}" stroke-width="${k % 5 === 0 ? 1.1 : 0.8}"/>`
+  for (let k = 0; k <= 50; k++) s += `<line x1="${f(at(k * step))}" y1="${f(5 + dy)}" x2="${f(at(k * step))}" y2="${f((k % 5 === 0 ? 12 : 8.5) + dy)}" stroke="${CREAM}" stroke-opacity="${k % 5 === 0 ? 0.9 : 0.5}" stroke-width="${k % 5 === 0 ? 1.1 : 0.8}"/>`
   const every = x1 - x0 > 420 ? 1 : x1 - x0 > 200 ? 2 : 5
-  for (let k = 0; k <= 10; k += every) s += T(at((k * window) / 10), 26, k === 0 ? '0' : short((k * window) / 10), { size: 9.5, anchor: 'middle', fill: CREAM, opacity: 0.85, font: HN, extra: ` ${HALO.replace('3.2', '3')}` })
+  for (let k = 0; k <= 10; k += every) s += T(at((k * window) / 10), 26 + dy, k === 0 ? '0' : short((k * window) / 10), { size: 9.5, anchor: 'middle', fill: CREAM, opacity: 0.85, font: HN, extra: ` ${HALO.replace('3.2', '3')}` })
   let needle = ''
   if (n.context) {
     const nx = at(n.context.tokens)
     needle =
-      `<rect x="${f(nx - 60)}" y="0" width="120" height="${H}" fill="url(#tnb)"/><rect x="${f(nx - 3)}" y="2" width="6" height="15" fill="${AMBER}" opacity=".5" filter="url(#tng)"/>` +
-      `<rect x="${f(nx - 0.9)}" y="2" width="1.8" height="15" fill="${AMBER}"/>` +
-      `<path d="M${f(nx - 4)} 2h8l-4 5z" fill="${AMBER}"/>`
+      `<rect x="${f(nx - 60)}" y="0" width="120" height="${H}" fill="url(#tnb)"/><rect x="${f(nx - 3)}" y="${f(2 + dy)}" width="6" height="15" fill="${AMBER}" opacity=".5" filter="url(#tng)"/>` +
+      `<rect x="${f(nx - 0.9)}" y="${f(2 + dy)}" width="1.8" height="15" fill="${AMBER}"/>` +
+      `<path d="M${f(nx - 4)} ${f(2 + dy)}h8l-4 5z" fill="${AMBER}"/>`
   }
   const c0 = ms[0]!
   s += T(14, mid + 6, figure(c0), { size: 18, weight: 500, fill: c0.hot ? '#ff7a5c' : AMBER, font: HN }) + T(14 + figure(c0).length * 10.2 + 1, mid + 6, '%', { size: 9.5, fill: CREAM, opacity: 0.7, font: HN })

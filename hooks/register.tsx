@@ -157,8 +157,8 @@ const pollCompact = async ($: EngineInterface) => {
   const stored = await $.store.get(COMPACT_STORE).catch(() => undefined)
   if (typeof stored === 'boolean' && stored !== (await read($, compact))) await update($, compact, () => stored)
 }
-/** A drawing of a strip's key row would raise it this many px: the zone's middle stands below the strip's (as the rail's does on the full card). */
-const KEY_LIFT = 5
+/** The px under a strip's key row: the row centred in the zone stood 2 px above the 44 px strip's middle (measured in the app), and this brings it down. */
+const KEY_DROP = 4
 
 // The band's width is given in cells of the code font, not in pixels, and the
 // font's advance is not known here. So the card is drawn for the widest the
@@ -2106,12 +2106,16 @@ export const register: Register = on => {
                     </Box>
                   </Box>
                 </Box>
-                <Box position="absolute" top={-BLEED_Y} right={-BLEED_X}>
-                  <Svg source={s.plate.source} alt={note ? updateAlt(note) : 'Band'} width={s.plate.width} height={s.plate.height} />
+                {/* In a box as tall as the art's, so the app gives both drawings the same height and they meet. */}
+                <Box position="absolute" top={-BLEED_Y} bottom={-BLEED_Y} right={-BLEED_X} overflow="hidden">
+                  <Box flexShrink={0}>
+                    <Svg source={s.plate.source} alt={note ? updateAlt(note) : 'Band'} width={s.plate.width} height={s.plate.height} />
+                  </Box>
                 </Box>
                 <Svg source={gap(16, STRIP_ZONE)} alt="Band" width={16} height={STRIP_ZONE} />
-                {/* The key row at the strip's right end, the update notice's press first. Raised a little: the zone's middle stands below the strip's. */}
+                {/* The key row at the strip's right end, the update notice's press first, brought down onto the strip's middle. */}
                 <Box position="absolute" top={0} bottom={0} right={-1} flexDirection="column" justifyContent="center">
+                  <Svg source={gap(1, KEY_DROP)} alt="Band" width={1} height={KEY_DROP} />
                   <Box flexDirection="row" alignItems="center">
                     {note && s.notice ? (
                       <Button key="usage-bar-update" plain onPress={takeUpdate}>
@@ -2131,7 +2135,6 @@ export const register: Register = on => {
                     {key(sizeButton)}
                     <Svg source={gap(KEY_PAD, 1)} alt="Band" width={KEY_PAD} height={1} />
                   </Box>
-                  <Svg source={gap(1, KEY_LIFT)} alt="Band" width={1} height={KEY_LIFT} />
                 </Box>
               </Box>
               {familyList}
