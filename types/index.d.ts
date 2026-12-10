@@ -41,6 +41,8 @@ export type UsageBarLedger = {
   /** When the session began, epoch ms; 0 before the first read. */
   startedAt: number
   turns: number
+  /** The running turns' figures, kept with the totals so a turn's end moves its tokens from one to the other in one write. */
+  live: UsageBarLive
 }
 
 /** The project the session runs in: the repository (the main one for a worktree), its owner on the remote, the branch, and the worktree's folder name; outside a repository, the folder. */
@@ -58,8 +60,17 @@ export type UsageBarProject = {
 /** The Board mode's flaps: what each row shows now, what it showed before the last change, and when that change came, epoch ms. */
 export type UsageBarFlaps = { faces: Record<string, string>; was: Record<string, string>; since: number }
 
-/** One reading of the context window's fill, after a main-loop turn. */
+/** One reading of the context's fill against the window the session compacts at, after a main-loop turn. */
 export type UsageBarReading = { tokens: number; window: number; percent: number }
+
+/** The tokens of one turn still running, by kind, as its responses have reported them so far. */
+export type UsageBarRunning = { written: number; read: number; cacheRead: number; cacheWritten: number }
+
+/**
+ * What moves while turns run, in one piece so a response costs the band one redraw: the running turns' tokens by
+ * turn id, the cost so far, and the main conversation's context as its last response left it.
+ */
+export type UsageBarLive = { turns: Record<string, UsageBarRunning>; usd: number | null; context: UsageBarReading | null }
 
 /**
  * The update notice this session shows: the newer version, where the update stands (Update, Updating, Restart,

@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register, SessionRateLimit } from 'claude-code'
+import type { EngineInterface, Register, SessionContextUsage, SessionRateLimit } from 'claude-code'
 
-import type { UsageBarChild, UsageBarFamily, UsageBarFlaps, UsageBarLedger, UsageBarModelLimits, UsageBarMood, UsageBarNotice, UsageBarProject, UsageBarReading, UsageBarWindow } from '../types'
+import type { UsageBarChild, UsageBarFamily, UsageBarFlaps, UsageBarLedger, UsageBarModelLimits, UsageBarMood, UsageBarNotice, UsageBarLive, UsageBarProject, UsageBarReading, UsageBarRunning, UsageBarWindow } from '../types'
 import { BLACK_LOOK, BLACK_PROBLEM } from './black'
 import { RAIL, glassAlt, glassArt, glassPlate, limitsAlt } from './glass'
 import type { GlassInput } from './glass'
@@ -37,9 +37,30 @@ const mood = atom({ plugin: 'usage-bar', key: 'mood' } as const, null)
 const fmOn = atom({ plugin: 'usage-bar', key: 'fmOn' } as const, false)
 const scene = atom({ plugin: 'usage-bar', key: 'scene' } as const, 'glass')
 // What the Glass mode counts: tokens and tool calls as the session's events report them, and what the engine totals itself.
-const LEDGER_START: UsageBarLedger = { written: 0, read: 0, cacheRead: 0, cacheWritten: 0, tools: 0, usd: null, startedAt: 0, turns: 0 }
+// What moves while turns run: drawn on top of the totals and the readings, which count a turn at its end.
+const LIVE_START: UsageBarLive = { turns: {}, usd: null, context: null }
+const LEDGER_START: UsageBarLedger = { written: 0, read: 0, cacheRead: 0, cacheWritten: 0, tools: 0, usd: null, startedAt: 0, turns: 0, live: LIVE_START }
 const ledger = atom({ plugin: 'usage-bar', key: 'ledger' } as const, null)
 const ledgerOf = async ($: EngineInterface): Promise<UsageBarLedger> => ((await read($, ledger)) as UsageBarLedger | null) ?? LEDGER_START
+const TOKEN_KINDS = [
+  ['written', 'output_tokens'],
+  ['read', 'input_tokens'],
+  ['cacheRead', 'cache_read_input_tokens'],
+  ['cacheWritten', 'cache_creation_input_tokens'],
+] as const
+const NO_TOKENS: UsageBarRunning = { written: 0, read: 0, cacheRead: 0, cacheWritten: 0 }
+/** One response's or one turn's usage as the four kinds the ledger keeps; what is not a number counts as 0. */
+const tokensOf = (usage: unknown): UsageBarRunning => {
+  const u = (usage && typeof usage === 'object' ? usage : {}) as Record<string, unknown>
+  const out = { ...NO_TOKENS }
+  for (const [kind, field] of TOKEN_KINDS) out[kind] = typeof u[field] === 'number' && Number.isFinite(u[field]) ? (u[field] as number) : 0
+  return out
+}
+const addTokens = <T extends UsageBarRunning>(to: T, more: UsageBarRunning): T => {
+  const out = { ...to }
+  for (const [kind] of TOKEN_KINDS) out[kind] = to[kind] + more[kind]
+  return out
+}
 
 // ---------- the project tab ----------
 // Which project the session is in, read again at the session's start, around each turn and on the 30 s clock,
@@ -1506,35 +1527,25 @@ const allWindows = (engine: readonly UsageBarWindow[], model: UsageBarModelLimit
 
 // ---------- engine plumbing ----------
 
+// Every state write redraws the band, and a redraw reloads the card's moving drawings: a write that changes nothing is not made.
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+
 const refresh = async ($: EngineInterface) => {
   const usage = await $.session.usage()
-  await update($, windows, () => sortWindows(usage.rateLimits))
+  const next = sortWindows(usage.rateLimits)
+  if (!same(next, await read($, windows))) await update($, windows, () => next)
   await update($, now, () => Date.now())
   // The Glass mode's totals: cost, the session's start and its turns are the engine's own.
   // Merged inside `update`, so a count made meanwhile is kept; a failure here stays here.
   try {
     const turns = await $.session.turns()
-    await update($, ledger, prev => ({ ...((prev as UsageBarLedger | null) ?? LEDGER_START), usd: usage.cost ? usage.cost.usd : null, startedAt: usage.startedAt, turns }))
+    const usd = usage.cost ? usage.cost.usd : null
+    const l = await ledgerOf($)
+    if (l.usd !== usd || l.startedAt !== usage.startedAt || l.turns !== turns) await update($, ledger, prev => ({ ...((prev as UsageBarLedger | null) ?? LEDGER_START), usd, startedAt: usage.startedAt, turns }))
   } catch {
     // the band draws without these
   }
-}
-
-// Token counts of one finished turn, added to the session's ledger.
-const countTurn = async ($: EngineInterface, usage: unknown) => {
-  if (!usage || typeof usage !== 'object') return
-  const u = usage as Record<string, unknown>
-  const n = (k: string) => (typeof u[k] === 'number' && Number.isFinite(u[k]) ? (u[k] as number) : 0)
-  await update($, ledger, prev => {
-    const before = (prev as UsageBarLedger | null) ?? LEDGER_START
-    return {
-      ...before,
-      written: before.written + n('output_tokens'),
-      read: before.read + n('input_tokens'),
-      cacheRead: before.cacheRead + n('cache_read_input_tokens'),
-      cacheWritten: before.cacheWritten + n('cache_creation_input_tokens'),
-    }
-  })
+  return usage
 }
 
 // The counts are kept per session in the store, so a session reopened after the app restarts carries on from
@@ -1562,17 +1573,101 @@ const loadLedger = async ($: EngineInterface) => {
   await update($, ledger, prev => (prev as UsageBarLedger | null) ?? { ...LEDGER_START, written: n(saved.written), read: n(saved.read), cacheRead: n(saved.cacheRead), cacheWritten: n(saved.cacheWritten), tools: n(saved.tools) })
 }
 
-const takeReading = async ($: EngineInterface) => {
-  const { context } = await $.session.usage()
-  if (!context.window) return
+// The window the context is measured against: where the session compacts, as the app's own Context meter and
+// /context have it, which can be far below the model's window (400K of 1M). Only a breakdown carries it, so it is
+// asked for around each turn and kept for the readings in between; `summary` is estimated locally, no request.
+let compactWindow = 0
+const syncWindow = async ($: EngineInterface) => {
+  const { context } = await $.session.usage({ breakdown: 'summary' })
+  compactWindow = context.breakdown && context.breakdown.rawMaxTokens > 0 ? context.breakdown.rawMaxTokens : 0
+}
+
+/** The context as a reading: against the compaction window, never past the model's own. Null before the model's window is known. */
+const readingOf = (context: SessionContextUsage): UsageBarReading | null => {
+  const window = compactWindow > 0 && (!context.window || compactWindow < context.window) ? compactWindow : context.window
+  if (!window) return null
   const tokens = context.tokens ?? 0
-  const reading: UsageBarReading = {
-    tokens,
-    window: context.window,
-    percent: Math.round(context.percent ?? (tokens / context.window) * 100),
-  }
+  return { tokens, window, percent: Math.round(window === context.window && context.percent !== undefined ? context.percent : (tokens / window) * 100) }
+}
+
+/** The reading a main-loop turn ends on, added to the history. */
+const takeReading = async ($: EngineInterface, context: SessionContextUsage) => {
+  const reading = readingOf(context)
+  if (!reading) return
   // The session.start reading is 0 before any response; drop it once real readings arrive.
   await update($, readings, list => [...list.filter(r => r.tokens > 0), reading].slice(-HISTORY))
+}
+
+// ---------- live: the figures move while a turn runs ----------
+// Each response of a running turn moves its tokens, the cost and, for the main conversation, the context. They are
+// gathered here and written to the state in one piece, at most once per LIVE_MS and only when a figure changed:
+// each write is a redraw. A turn's end takes its figures out, as the ledger and the readings take its totals.
+const LIVE_MS = 2_000
+/** Whether the main conversation's turn is running: its live context is drawn only meanwhile, so it never stands beside the turn's own reading. */
+let turnOpen = false
+let liveNow: UsageBarLive = LIVE_START
+let liveWritten: UsageBarLive = LIVE_START
+let liveAt = 0
+let liveDue = false
+const writeLive = async ($: EngineInterface) => {
+  liveDue = false
+  if (liveNow === liveWritten) return
+  liveAt = Date.now()
+  // The newest figures at the moment the write lands, so an older write can never land over a newer one.
+  await update($, ledger, prev => ({ ...((prev as UsageBarLedger | null) ?? LEDGER_START), live: (liveWritten = liveNow) }))
+}
+/** Writes what changed: now if the last write is LIVE_MS old (or `now` says so), else once when it is. */
+const flushLive = ($: EngineInterface, now = false) => {
+  if (liveNow === liveWritten) return
+  const wait = now ? 0 : liveAt + LIVE_MS - Date.now()
+  if (wait <= 0) void writeLive($).catch(() => undefined)
+  else if (!liveDue) {
+    liveDue = true
+    $.clock.after(wait, () => void writeLive($).catch(() => undefined))
+  }
+}
+
+/** One response of a running turn: its tokens, kept until the turn's end. */
+const countStep = (turnId: string, usage: unknown) => {
+  if (!usage || typeof usage !== 'object') return
+  liveNow = { ...liveNow, turns: { ...liveNow.turns, [turnId]: addTokens(liveNow.turns[turnId] ?? NO_TOKENS, tokensOf(usage)) } }
+}
+/**
+ * A turn has ended: its tokens leave the live figures and its own total joins the ledger, in one write, so the
+ * band never counts the turn twice or not at all.
+ */
+const countTurn = async ($: EngineInterface, turnId: string, usage: unknown) => {
+  if (turnId in liveNow.turns) liveNow = { ...liveNow, turns: Object.fromEntries(Object.entries(liveNow.turns).filter(([id]) => id !== turnId)) }
+  const total = usage && typeof usage === 'object' ? tokensOf(usage) : NO_TOKENS
+  if (liveNow === liveWritten && total === NO_TOKENS) return
+  liveAt = Date.now()
+  await update($, ledger, prev => ({ ...addTokens((prev as UsageBarLedger | null) ?? LEDGER_START, total), live: (liveWritten = liveNow) }))
+}
+
+// The cost and the main conversation's context, read after a response. One read at a time; a burst (subagents
+// answering together) folds into one more. The limits are not read here: the engine pushes them (session.measure).
+let measuring = false
+let measureAgain = false
+const measureLive = async ($: EngineInterface) => {
+  if (measuring) {
+    measureAgain = true
+    return
+  }
+  measuring = true
+  try {
+    const usage = await $.session.usage()
+    const usd = usage.cost ? usage.cost.usd : null
+    // A response that leaves no count (the window was just compacted) keeps the last one.
+    const context = !turnOpen ? null : usage.context.tokens === undefined ? liveNow.context : readingOf(usage.context)
+    if (usd !== liveNow.usd || !same(context, liveNow.context)) liveNow = { ...liveNow, usd, context }
+  } finally {
+    measuring = false
+    flushLive($)
+    if (measureAgain) {
+      measureAgain = false
+      void measureLive($).catch(() => undefined)
+    }
+  }
 }
 
 const moodOf = async ($: EngineInterface): Promise<ClawdMood> => ((await read($, mood)) as ClawdMood | null) ?? CLAWD_START
@@ -1614,8 +1709,11 @@ export const register: Register = on => {
       .then(() => checkUpdate($))
       .then(() => syncNotice($))
       .catch(() => undefined)
-    await refresh($)
-    if ((await read($, readings)).length === 0) await takeReading($).catch(() => undefined)
+    const usage = await refresh($)
+    await syncWindow($).catch(() => undefined)
+    // A reload starts the live figures anew: what the state kept of turns from before would stand for good.
+    await update($, ledger, prev => (prev && !same((prev as UsageBarLedger).live, liveNow) ? { ...(prev as UsageBarLedger), live: (liveWritten = liveNow) } : prev)).catch(() => undefined)
+    if ((await read($, readings)).length === 0) await takeReading($, usage.context).catch(() => undefined)
     void syncModelLimits($, 0)
     // Keeps the reset countdowns moving between turns, and the model limit current in a session left idle.
     $.clock.every(30_000, () => {
@@ -1649,9 +1747,23 @@ export const register: Register = on => {
     // Back after a long pause: he wakes and waves first.
     const waking = m.lastTurnEnd > 0 && at - m.lastTurnEnd > SLEEP_MS
     await update($, mood, () => ({ ...m, activity: 'thinking', since: at, shipped: false, reaction: waking ? 'greeting' : null, until: waking ? at + REACTION_MS : 0 }))
-    if (!e.agentId) void syncProject($).catch(() => undefined)
+    if (!e.agentId) {
+      turnOpen = true
+      void syncProject($).catch(() => undefined)
+      // The model or the compaction setting may have changed since the last turn.
+      void syncWindow($).catch(() => undefined)
+    }
 
     return next(e)
+  })
+
+  // Live: each response moves the card while its turn still runs. The response passes through untouched and never waits for the reading.
+  on('turn.step', async function* ($, e, next) {
+    const response = yield* next(e)
+    countStep(e.turnId, response.usage)
+    void measureLive($).catch(() => undefined)
+
+    return response
   })
 
   on('tool.call', async ($, e, next) => {
@@ -1681,8 +1793,11 @@ export const register: Register = on => {
   })
 
   on('session.measure', async ($, e, next) => {
-    await update($, windows, () => sortWindows(e.rateLimits))
-    await update($, now, () => Date.now())
+    const pushed = sortWindows(e.rateLimits)
+    if (!same(pushed, await read($, windows))) {
+      await update($, windows, () => pushed)
+      await update($, now, () => Date.now())
+    }
 
     return next(e)
   })
@@ -1690,9 +1805,14 @@ export const register: Register = on => {
   on('turn.complete', async ($, e, next) => {
     const result = await next(e)
     // Tokens count for every turn, subagents' too, as the cost does.
-    await countTurn($, (e as { usage?: unknown }).usage).catch(() => undefined)
+    await countTurn($, e.turnId, (e as { usage?: unknown }).usage).catch(() => undefined)
     if (!e.agentId) {
-      await refresh($).catch(() => undefined)
+      const usage = await refresh($).catch(() => undefined)
+      // Closed as the turn's own reading is written, with nothing awaited between: the context never steps back to the turn before.
+      turnOpen = false
+      if (usage) await takeReading($, usage.context).catch(() => undefined)
+      if (liveNow.context) liveNow = { ...liveNow, context: null }
+      flushLive($, true)
       await saveLedger($).catch(() => undefined)
       // Not awaited: the report is a request, and the turn does not wait for it.
       void syncModelLimits($, MODEL_AFTER_TURN_MS)
@@ -1700,7 +1820,6 @@ export const register: Register = on => {
     }
     // The forecast follows the main conversation's window, not a subagent's.
     if (!e.agentId) {
-      await takeReading($).catch(() => undefined)
       const m = await moodOf($)
       const reaction: Behaviour | null = e.reason === 'answer' ? (m.shipped ? 'proud' : 'happy') : e.reason === 'refusal' ? null : 'worried'
       await update($, mood, () => ({ ...m, lastTurnEnd: Date.now() }))
@@ -1713,6 +1832,7 @@ export const register: Register = on => {
   on('session.end', async ($, e, next) => {
     if (e.reason === 'clear') {
       await update($, readings, () => [])
+      liveNow = liveWritten = LIVE_START
       await update($, ledger, () => LEDGER_START).catch(() => undefined)
     }
 
@@ -1724,7 +1844,10 @@ export const register: Register = on => {
 
     const at = (await read($, now)) || Date.now()
     const rows = allWindows(await read($, windows), (await read($, modelLimits)) as UsageBarModelLimits | null, at).map(w => toRow(w, at))
-    const history = await read($, readings)
+    // The running turn's context stands as the newest reading until the turn's own takes its place.
+    const moving = (await ledgerOf($)).live ?? LIVE_START
+    const ended = await read($, readings)
+    const history = turnOpen && moving.context ? [...ended.filter(r => r.tokens > 0), moving.context].slice(-HISTORY) : ended
     const latest = history[history.length - 1]
     const fam = await read($, family)
     const open = fam !== null && (await read($, familyOpen))
@@ -1853,7 +1976,9 @@ export const register: Register = on => {
         // The first limit kept for one model: Fable's, as the account's report names it.
         const modelRow = rows.find(row => row.kind.startsWith(MODEL_KIND))
         const modelGauge = modelRow ? gauge(modelRow.kind) : null
-        const book = await ledgerOf($)
+        // The ledger, with the turns still running on top.
+        const kept = await ledgerOf($)
+        const book = Object.values(moving.turns).reduce<UsageBarLedger>((sum, turn) => addTokens(sum, turn), { ...kept, usd: moving.usd !== null && moving.usd > (kept.usd ?? 0) ? moving.usd : kept.usd })
         const allRead = book.read + book.cacheRead + book.cacheWritten
         const numbers: CardNumbers = {
           shape,

@@ -1,40 +1,40 @@
-# STATE: update notice (2026-11-23)
-## Goal: when a newer version of the mod is out, the band says so and one press updates it.
+# STATE: live data + issue #4 (2026-12-10)
+## Goal
+1. The band shows live data: it moves after each model response, not only at a turn's end.
+2. behkha/claude-usage-bar#4 (mq-webhead): Context card must measure against the auto-compact window, not the model's.
 
-## Facts (tested 2026-11-23 in a throwaway config + local git marketplace)
-- A release = a `version` bump in `.claude-plugin/plugin.json`. A commit without one is not an update.
-- `claude plugin update usage-bar@<mkt> --json` alone answers `up_to_date`; run
-  `claude plugin marketplace update <mkt>` first. Then `updateOutcome: "updated"`, `newVersion`.
-- Installed copy lives in `<config>/plugins/cache/<marketplace>/<plugin>/<version>/` (`$.plugin.root`).
-- New code runs after `/reload-plugins` (`$.command.run`) or a restart.
-- Desktop sessions: the CLI is `CLAUDE_CODE_EXECPATH`; this machine loads the mod from the dev folder (dev folder, no updates).
+## Facts (seen 2026-12-10, engine 2.1.335)
+- `turn.step` (streaming hook) fires per model request, main and subagents; right after `yield* next(e)`
+  `$.session.usage().context.tokens` already holds that response's figure.
+- The compaction window is only in `usage({ breakdown: 'summary' }).context.breakdown.rawMaxTokens`
+  (`autocompactSource` says who set it). This machine: 1M by `settings`; with
+  `CLAUDE_CODE_AUTO_COMPACT_WINDOW=400000` the reading's window is 400000.
+- `CLAUDE_CODE_PLUGIN_DIRS` + `CLAUDE_CODE_PLUGIN_DIR_WATCH`: every desktop session on this machine loads the
+  mod from this folder and hot-reloads edits. A bug saved here reaches all running sessions at once.
+- The terminal CLI's login is expired, and a headless run of the desktop's binary cannot authenticate:
+  model turns can only be checked inside desktop sessions.
 
-## Decisions (mine, until the user says otherwise)
-- Check: GET `raw.githubusercontent.com/<repo>/HEAD/.claude-plugin/plugin.json`, at most once a day,
-  result in `$.store` (shared by sessions); `checkedAt` moves only on success; failures are silent.
-- Notice colour: sky blue, not amber/red (those mean limits ahead/high in this mod).
-- Keyboard path: slash command `/usage-bar-update`. No dismiss, no changelog in v1.
-- No unit tests. Checks: validate, tsc, `bun docs/pictures.ts`, real run.
+## Decisions (mine)
+- Every state write redraws the band and reloads the card's animated frame (the blink the owner saw when a
+  response made five writes). So: live figures (running turns' tokens, cost, main context) are gathered in the
+  module and written as ONE field, `ledger.live`, at most once per `LIVE_MS` (2 s), only when a figure changed.
+  `refresh` and `session.measure` skip writes that change nothing. Limits are not read per step (engine pushes them).
+- `readings` stays one per main turn; the band draws `live.context` as the newest reading only while `turnOpen`.
+- A turn's end adds `turn.complete`'s own usage to the ledger and drops the turn from `ledger.live` in the
+  same write (review: two writes showed the turn twice, then stepped back).
+- `compactWindow` is read at session start and turn start, reused per step (no breakdown per step).
+- Percent is not capped: past the compaction window it reads over 100; every dial already clamps 0..100.
+- tuner.ts's 1_000_000 fallback is left: it only sets the dial's scale before any reading exists.
 
-## Approved by the owner 2026-11-23 (mockups: claude.ai/artifact/97EBg6Q1C8g2n2d3jFzFaJ)
-- Notice = "Update tab": twin of the project tab at the card's top-right, all five modes, `TAB_STYLE`
-  colours; lamp + word + version, the tab is the button. Update / Updating (spinner, light on top
-  edge) / Restart (#63d297, only where the session cannot reload) / Retry (#ff5f5f). Sky #6fb7ff.
-- Arrival = "Toast once": tab rises, lamp pops; one toast per version, one session.
-- Terminal: `● Update 0.2.0` at the right of the project line. `/usage-bar-update` = the press.
-  Never updates by itself. No dismiss, no changelog.
-- Installed version: `<config>/plugins/installed_plugins.json` -> `plugins["usage-bar@<mkt>"][].version`.
-- `Button` takes only strings/`Text` (engine types): the tab is an `Svg` with a text Button laid over.
-
-## Done (2026-11-23, not committed)
-- hooks/update.ts, state types, updateTab in tab.ts, wiring + /usage-bar-update, manifest 0.2.0
-  + repository, README, docs/images/update.png. validate + tsc clean (tests/: 8 old errors).
-- Lab runs: check finds 0.1.0, one toast, `/usage-bar-update` moves lab 0.0.9 -> 0.2.0, pinned
-  copy turns to Restart after the reload; a 0.2.0 session shows no notice. Review fixes applied.
+## Done (not committed)
+- hooks/register.tsx, types/index.d.ts. tsc (`.claude-plugin/types`) clean for hooks/ and types/; validate passes.
+- Seen in running desktop sessions (temporary log): one write per change, cost and tokens move during subagent
+  steps; 400K window read with `CLAUDE_CODE_AUTO_COMPACT_WINDOW=400000`.
 
 ## Left
-- [ ] desktop look, seen by the owner; commit (owner's call). plugin.json is 0.0.9 on purpose for
-  the look: it must be 0.2.0 again before a commit. Toasts no longer repeat the mod's name.
-- Lead review round 2 (done): with a notice the project tab gives way at the pane's narrowest
-  (worktree chip, branch chip, name cut, then none), 12 px clear; install path matched with \ or /.
-- Known, not fixed: toast-once is get-then-set. Windows path handling not verified on Windows.
+- [ ] owner's call: version bump (the reporter gets the fix only through one), commit, reply on the issue
+- Not verified: the final code on a real model turn (seen: the version before the ledger.live fold, in running
+  sessions; the final code only loads and ends a turn cleanly headless). By eye: the blink, and the card
+  beside the app's Context popover at 400K (the card divides the status line's tokens, the popover may not).
+- Known: while busy with a project tab, tab.ts puts the time in the art's source, so any redraw reloads the frame.
+- Known, rare: a `usage()` call that never settles stops live updates for that session.
