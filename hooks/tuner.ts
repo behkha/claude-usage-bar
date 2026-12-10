@@ -13,6 +13,9 @@ import { CARD_HEIGHT, leftEnd, rightEnd } from './card'
 import type { Gauge } from './card'
 import type { TabLight } from './tab'
 import { RAIL, clock, dollars, short } from './glass'
+import { HN, T } from './instruments'
+import { meters, num as figure } from './strip'
+import type { StripDraw } from './strip'
 
 export type TunerInput = {
   /** CSS px drawn across, and the narrowest the card could be. */
@@ -224,4 +227,48 @@ export const tunerAlt = (i: TunerInput) =>
 export const tunerLimitsAlt = (i: TunerInput) => {
   const said = limitRows(i).map(([name, g]) => `${name === '5H' ? '5-hour' : name === '7D' ? 'weekly' : `${name} weekly`} ${Math.round(g.percent)}%${g.level === 'ahead' ? ', ahead of pace' : g.level === 'high' ? ', nearly used up' : ''}`)
   return said.length ? `Limits: ${said.join(', ')}` : 'Limits'
+}
+
+// ---------- the strip ----------
+
+/** The compact card: the strip is the dial, its scale in tokens with the amber needle and its backlight; each limit keeps a needle and the hollow pace pointer. */
+export const tunerStrip: StripDraw = (n, { W, H, ctl }) => {
+  const mid = H / 2
+  const ms = meters(n)
+  const lims = ms.slice(1)
+  const limW = 90
+  const room = W - ctl - 12
+  // The dial takes what the limits leave; a narrow card drops limits from the end to keep at least 130 px of dial.
+  const shown = lims.slice(0, Math.max(0, Math.min(lims.length, Math.floor((room - 62 - 130) / (limW + 10)))))
+  const x1 = room - shown.length * (limW + 10)
+  // The context's figure stands before the dial; the dial begins after it.
+  const x0 = 66
+  const window = n.context?.window ?? 1_000_000
+  const at = (tokens: number) => x0 + ((x1 - x0 - 8) * tokens) / window
+  let s = ''
+  const step = window / 50
+  for (let k = 0; k <= 50; k++) s += `<line x1="${f(at(k * step))}" y1="5" x2="${f(at(k * step))}" y2="${k % 5 === 0 ? 12 : 8.5}" stroke="${CREAM}" stroke-opacity="${k % 5 === 0 ? 0.9 : 0.5}" stroke-width="${k % 5 === 0 ? 1.1 : 0.8}"/>`
+  const every = x1 - x0 > 420 ? 1 : x1 - x0 > 200 ? 2 : 5
+  for (let k = 0; k <= 10; k += every) s += T(at((k * window) / 10), 26, k === 0 ? '0' : short((k * window) / 10), { size: 9.5, anchor: 'middle', fill: CREAM, opacity: 0.85, font: HN, extra: ` ${HALO.replace('3.2', '3')}` })
+  let needle = ''
+  if (n.context) {
+    const nx = at(n.context.tokens)
+    needle =
+      `<rect x="${f(nx - 60)}" y="0" width="120" height="${H}" fill="url(#tnb)"/><rect x="${f(nx - 3)}" y="2" width="6" height="15" fill="${AMBER}" opacity=".5" filter="url(#tng)"/>` +
+      `<rect x="${f(nx - 0.9)}" y="2" width="1.8" height="15" fill="${AMBER}"/>` +
+      `<path d="M${f(nx - 4)} 2h8l-4 5z" fill="${AMBER}"/>`
+  }
+  const c0 = ms[0]!
+  s += T(14, mid + 6, figure(c0), { size: 18, weight: 500, fill: c0.hot ? '#ff7a5c' : AMBER, font: HN }) + T(14 + figure(c0).length * 10.2 + 1, mid + 6, '%', { size: 9.5, fill: CREAM, opacity: 0.7, font: HN })
+  const defs = `<filter id="tng" x="-300%" y="-20%" width="700%" height="140%"><feGaussianBlur stdDeviation="2.4"/></filter><radialGradient id="tnb"><stop offset="0" stop-color="${AMBER}" stop-opacity=".16"/><stop offset="1" stop-color="${AMBER}" stop-opacity="0"/></radialGradient>`
+  shown.forEach((m, k) => {
+    const x = x1 + 10 + k * (limW + 10)
+    s += `<line x1="${x - 5}" y1="8" x2="${x - 5}" y2="${H - 8}" stroke="${CREAM}" stroke-opacity=".12"/>` + T(x, mid + 3, m.key, { size: 8, weight: 700, spacing: 0.7, fill: CREAM, opacity: 0.6, font: HN })
+    const sx = x + 20
+    for (let t = 0; t <= 10; t++) s += `<line x1="${f(sx + t * 3.6)}" y1="${mid - 2}" x2="${f(sx + t * 3.6)}" y2="${mid + (t % 5 === 0 ? 5 : 2.5)}" stroke="${CREAM}" stroke-opacity=".6" stroke-width=".8"/>`
+    s += `<rect x="${f(sx + 0.36 * (m.v ?? 0) - 0.8)}" y="${mid - 7}" width="1.6" height="14" fill="${m.hot ? '#ff5a3c' : AMBER}"/>`
+    if (m.pace !== null) s += `<path d="M${f(sx + 36 * cl(m.pace, 0, 1) - 3)} ${mid - 11}h6l-3 4z" fill="none" stroke="${CREAM}" stroke-width=".9"/>`
+    s += T(x + limW, mid + 4, `${figure(m)}%`, { size: 11.5, anchor: 'end', fill: m.hot ? '#ff7a5c' : CREAM, font: HN })
+  })
+  return { body: needle + s, defs, ground: GROUND, edge: EDGE, ink: '#a39c8a', rule: RULE }
 }

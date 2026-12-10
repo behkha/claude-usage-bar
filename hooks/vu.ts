@@ -10,6 +10,8 @@
 
 import { CARD_HEIGHT, leftEnd, rightEnd } from './card'
 import { RAIL } from './glass'
+import { num as figure, row } from './strip'
+import type { Item, Meter, StripDraw } from './strip'
 import type { InstrumentInput, Limit } from './instruments'
 import { HN, P, T, arc, contextHot, contextOf, f, hot, limitsAlt, limitsOf, numbersAlt, pct, roomOf, stationRow } from './instruments'
 
@@ -127,3 +129,34 @@ export const vuAlt = (i: InstrumentInput) => {
   return five ? `${numbersAlt(i)}, ${limitsAlt([five]).replace('Limits: ', '')}` : numbersAlt(i)
 }
 export const vuLimitsAlt = (i: InstrumentInput) => limitsAlt(plateRows(i))
+
+// ---------- the strip ----------
+
+/** The compact card's print: the label a shade lighter than the card's, to hold up at the strip's size. */
+const STRIP_DIM = '#c9a06a'
+/** The compact card: an edgewise meter for each, red in the last fifth with the blue pace caret, the peak lamp on the context's. */
+export const vuStrip: StripDraw = (n, { W, H, ctl }) => {
+  const mid = H / 2
+  const tight = W < 420
+  const meter = (m: Meter): Item => {
+    const mw = m.kind === 'ctx' ? (tight ? 56 : 86) : tight ? 44 : 58
+    return {
+      w: 24 + mw + (tight ? 36 : 40),
+      draw: x =>
+        T(x, mid + 3, m.key, { size: 7.5, weight: 700, spacing: 0.6, fill: STRIP_DIM }) +
+        edgewise(x + 24, mid - 8.5, mw, 17, m.v ?? 0, m.pace, m.hot) +
+        (m.kind === 'ctx' ? `<circle cx="${x + 24 + mw - 6}" cy="${mid + 4}" r="2.2" fill="${m.hot ? '#ff3a1c' : '#5a2a1a'}"${m.hot ? ' filter="url(#vuLed)"' : ''}/>` : '') +
+        T(x + 24 + mw + 7, mid + 4.4, `${figure(m)}%`, { size: 12.5, font: HN, fill: m.hot ? '#ff6a4a' : VU.print }),
+    }
+  }
+  const extra = ([, v]: [string, string]): Item => ({ w: v.length * 7.2 + 2, draw: x => T(x, mid + 4.6, v, { size: 13, weight: 300, font: HN, fill: VU.print }) })
+  return {
+    back: (x, w) => `<rect x="${x}" width="${w}" height="${H}" fill="url(#vuSpill)"/>`,
+    body: row(n, 14, W - ctl - 12, meter, extra, 14),
+    defs: DEFS + `<radialGradient id="vuSpill" cx="160" cy="30" r="260" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffb24a" stop-opacity=".16"/><stop offset="1" stop-color="#ffb24a" stop-opacity="0"/></radialGradient>`,
+    ground: VU.ground,
+    edge: VU.edge,
+    ink: '#a8946f',
+    rule: VU.rule,
+  }
+}

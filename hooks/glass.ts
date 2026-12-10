@@ -8,8 +8,15 @@
 // The drawing is larger than the card and laid behind it: the card crops it,
 // and the corners are cut in the drawing itself (see card.ts).
 
-import { ART_HEIGHT, CARD_HEIGHT, EDGE_SIDE, EDGE_TOP, cutLeft, cutRight, edgeLeft, edgeRight } from './card'
+import { ART_HEIGHT, CARD_HEIGHT, EDGE_SIDE, EDGE_TOP, RAIL, cutLeft, cutRight, edgeLeft, edgeRight } from './card'
 import type { Gauge } from './card'
+import { T, clock, dollars, f, short } from './instruments'
+import { meters, num as figure, row } from './strip'
+import type { Item, Meter, StripDraw } from './strip'
+
+// Kept here for the files that import them from Glass, which drew them first.
+export { RAIL } from './card'
+export { clock, dollars, short }
 
 export type GlassInput = {
   /** CSS px drawn across, and the part of it sure to be seen left of the plate. */
@@ -39,13 +46,6 @@ export type GlassInput = {
 const H = CARD_HEIGHT
 const FONT = '-apple-system,system-ui,sans-serif'
 const cl = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n))
-const trim = (v: string) => v.replace(/\.0$/, '')
-/** 85.7k, 1.2M: three figures at most. */
-export const short = (n: number) =>
-  n >= 1e6 ? `${trim((n / 1e6).toFixed(n >= 1e7 ? 0 : 1))}M` : n >= 1e3 ? `${trim((n / 1e3).toFixed(n >= 1e5 ? 0 : 1))}k` : String(Math.round(n))
-// Both stay within five figures, so a column never outgrows its width.
-export const clock = (minutes: number) => (minutes >= 6000 ? `${Math.floor(minutes / 60)}` : `${Math.floor(minutes / 60)}:${String(Math.floor(minutes % 60)).padStart(2, '0')}`)
-export const dollars = (usd: number) => `$${usd < 99.995 ? usd.toFixed(2) : Math.round(usd)}`
 
 // Numerals: heavy rounded strokes on a 5 x 9 box. A mod cannot load a font, so the figures are drawn.
 const GLYPH: Record<string, string> = {
@@ -221,8 +221,6 @@ export function glassArt(i: GlassInput): { source: string; width: number } {
   }
 }
 
-/** The control rail at the plate's right end, in px: the band lays its buttons over it, one above the other. */
-export const RAIL = 32
 /** Where a limit's figure starts: past the longest name a row carries. */
 const FIGURE_X = 56
 
@@ -288,3 +286,54 @@ export const glassAlt = (i: GlassInput) =>
   ]
     .filter(Boolean)
     .join(', ')
+
+// ---------- the strip ----------
+
+/** The compact card: the heavy context figure over its tick dial, the heat rising from the bottom edge, each limit a bar with its pace notch. */
+export const glassStrip: StripDraw = (n, { W, H, ctl }) => {
+  const mid = H / 2
+  const ms = meters(n)
+  const heat = ms[0]!.v ?? 0
+  const glowColor = heat >= 90 ? '#ff4b2e' : heat >= 75 ? '#ff8a2e' : '#ff8a3c'
+  const defs = `<radialGradient id="gh" gradientUnits="userSpaceOnUse" cx="90" cy="${H + 8}" r="${70 + heat * 1.5}"><stop offset="0" stop-color="${glowColor}" stop-opacity="${f(0.08 + (heat / 100) ** 2 * 0.5)}"/><stop offset="1" stop-color="${glowColor}" stop-opacity="0"/></radialGradient>`
+  const ticks = (x: number, w: number, v: number | null, hot: boolean) => {
+    let s = ''
+    const count = Math.round(w / 3)
+    for (let k = 0; k <= count; k++) {
+      const lit = v !== null && (k / count) * 100 <= v
+      s += `<line x1="${f(x + k * 3)}" y1="${k % 5 === 0 ? mid - 7 : mid - 2.8}" x2="${f(x + k * 3)}" y2="${mid + 7}" stroke="#fff" stroke-opacity="${lit ? (hot ? 1 : 0.92) : 0.16}" stroke-width="1"/>`
+    }
+    return s
+  }
+  const meter = (m: Meter): Item => {
+    const tone = m.hot ? (m.v !== null && m.v >= 90 ? '#ff5f5f' : '#ffb300') : '#fff'
+    if (m.kind === 'ctx') {
+      const fw = figure(m).length * 19 * 0.6
+      return {
+        w: fw + 14 + 84,
+        draw: x =>
+          T(x, mid + 19 * 0.36, figure(m), { size: 19, weight: 800, fill: m.hot ? '#ffd2c2' : '#fff', spacing: -0.5 }) +
+          T(x + fw + 1, mid + 19 * 0.36, '%', { size: 9.5, weight: 600, fill: '#8a8a8e' }) +
+          ticks(x + fw + 14, 84, m.v, m.hot),
+      }
+    }
+    return {
+      w: 102,
+      draw: x =>
+        T(x, mid + 3, m.key, { size: 8, weight: 600, spacing: 0.9, fill: '#8a8a8e' }) +
+        `<rect x="${x + 24}" y="${mid - 1.5}" width="44" height="3" rx="1.5" fill="#fff" fill-opacity=".14"/><rect x="${x + 24}" y="${mid - 1.5}" width="${f(0.44 * (m.v ?? 0))}" height="3" rx="1.5" fill="${tone}"/>` +
+        (m.pace !== null ? `<rect x="${f(x + 24 + 44 * cl(m.pace, 0, 1) - 0.6)}" y="${mid - 5}" width="1.2" height="10" fill="#fff"/>` : '') +
+        T(x + 74, mid + 4.2, `${figure(m)}%`, { size: 12, weight: 600, fill: tone }),
+    }
+  }
+  const extra = ([, v]: [string, string]): Item => ({ w: v.length * 6.8 + 2, draw: x => T(x, mid + 4.2, v, { size: 12, fill: '#a9a9ad' }) })
+  return {
+    back: (x, w) => `<rect x="${x}" width="${w}" height="${H}" fill="url(#gh)"/>`,
+    body: row(n, 14, W - ctl - 12, meter, extra, 16),
+    defs,
+    ground: '#050506',
+    edge: 'rgba(255,255,255,.3)',
+    ink: '#9a9a9a',
+    rule: 'rgba(255,255,255,.12)',
+  }
+}

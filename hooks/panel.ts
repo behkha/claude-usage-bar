@@ -16,6 +16,8 @@
 
 import { CARD_HEIGHT, leftEnd, rightEnd } from './card'
 import { RAIL, short } from './glass'
+import { extras, lay, meters, num as figure } from './strip'
+import type { Item, Meter, StripDraw } from './strip'
 import type { InstrumentInput } from './instruments'
 import { HN, MONO, P, SANS, T, arc, cl, contextHot, contextOf, esc, f, hot, limitsAlt, limitsOf, numbersAlt, pct, roomOf, stations } from './instruments'
 
@@ -60,8 +62,9 @@ const knob = (cx: number, cy: number, v: number | null, pace: number | null, col
  * Where the app's buttons stand on the rail, by their glyphs' centres in card coordinates, measured in the desktop
  * app: with the mode button and Claude FM alone at 29.5 and 49, the row below kept for Claude FM's equalizer; with
  * the child-sessions button above them at 20.5, 40 and 60. The keys sit a px lower, where the glyphs looked centred.
+ * The compact toggle took the equalizer's row, a row's pitch (19.5) below Claude FM: not yet measured in the app.
  */
-const railRows = (family: boolean) => (family ? { family: 21.5, mode: 41, fm: 61 } : { family: null, mode: 30.5, fm: 50 })
+const railRows = (family: boolean) => (family ? { family: 21.5, mode: 41, fm: 61, size: 80.5 } : { family: null, mode: 30.5, fm: 50, size: 69.5 })
 
 /** The rail's keys: dark caps under the app's own grey glyphs, lit at the rim; the mode key's rim turns red when something runs hot. */
 const keys = (x: number, i: InstrumentInput) => {
@@ -71,7 +74,7 @@ const keys = (x: number, i: InstrumentInput) => {
     const y = c - 8.5
     return `<rect x="${x + 3}" y="${f(y + 1.4)}" width="26" height="17" rx="5" fill="#000" opacity=".25"/><rect x="${x + 3}" y="${f(y)}" width="26" height="17" rx="5" fill="#1e1e1d" stroke="${rim}" stroke-width="1.3"/><rect x="${x + 5}" y="${f(y + 1.5)}" width="22" height="5" rx="3" fill="#fff" opacity=".06"/>`
   }
-  return (rows.family !== null ? cap(rows.family, '#ff6a1f') : '') + cap(rows.mode, sport ? RED : '#2f6fe4') + cap(rows.fm, '#8a8a84')
+  return (rows.family !== null ? cap(rows.family, '#ff6a1f') : '') + cap(rows.mode, sport ? RED : '#2f6fe4') + cap(rows.fm, '#8a8a84') + cap(rows.size, '#8a8a84')
 }
 
 /** The plate's width left of the rail: wide with the reset times, narrow with cost, time and turns. */
@@ -141,4 +144,53 @@ export const panelAlt = (i: InstrumentInput) => {
 export const panelLimitsAlt = (i: InstrumentInput) => {
   const resets = i.wide ? limitsOf(i).filter(l => l.g.left).map(l => `${l.said} resets in ${l.g.left}`) : stations(i).slice(0, 3).map(([k, v]) => `${k.toLowerCase()} ${v}`)
   return resets.length ? resets.join(', ') : 'Limits'
+}
+
+// ---------- the strip ----------
+
+/** The compact card: each knob a 16 px cap with its lit ring and pace dot, the OLED holding the session's numbers, the keys on dark caps. */
+export const panelStrip: StripDraw = (n, { W, H, ctl }) => {
+  const mid = H / 2
+  const meter = (m: Meter): Item => ({
+    w: 80,
+    draw: x => {
+      const cx = x + 14
+      const A = (t: number) => -135 + (270 * t) / 100
+      const white = m.kind === 'week'
+      const ring = m.hot ? RED : white ? M.ink : KNOB[m.kind]
+      let s = `<path d="${arc(cx, mid, 12.5, A(0), A(100))}" fill="none" stroke="#b9b9b3" stroke-width="2.6" stroke-linecap="round"/>`
+      if (m.v !== null) s += `<path d="${arc(cx, mid, 12.5, A(0), A(Math.max(0.5, m.v)))}" fill="none" stroke="${ring}" stroke-width="2.6" stroke-linecap="round"/>`
+      if (m.pace !== null) {
+        const [a, b] = P(cx, mid, 12.5, A(cl(m.pace, 0, 1) * 100))
+        s += `<circle cx="${f(a)}" cy="${f(b)}" r="1.9" fill="${M.ink}" stroke="${M.m0}" stroke-width=".7"/>`
+      }
+      s += `<circle cx="${cx + 0.8}" cy="${mid + 1.4}" r="8" fill="#000" opacity=".3" filter="url(#ks)"/><circle cx="${cx}" cy="${mid}" r="8" fill="${KNOB[m.kind]}"${white ? ' stroke="#b0b0aa" stroke-width=".8"' : ''}/>`
+      const [a, b] = P(cx, mid, 2.5, A(m.v ?? 0))
+      const [c, d] = P(cx, mid, 6.6, A(m.v ?? 0))
+      s += `<line x1="${f(a)}" y1="${f(b)}" x2="${f(c)}" y2="${f(d)}" stroke="${white ? M.ink : '#fff'}" stroke-width="1.8" stroke-linecap="round"/>`
+      s += T(x + 33, mid - 3, m.key, { size: 7.5, spacing: 0.6, fill: M.sub, font: SANS }) + T(x + 33, mid + 9.5, `${figure(m)}%`, { size: 12, weight: 700, fill: m.hot ? '#e0342a' : M.ink, font: SANS })
+      return s
+    },
+  })
+  // The session's numbers on one black screen, as many as fit.
+  const ex = extras(n).map(e => e[1])
+  const screen = (count: number): Item => {
+    const text = ex.slice(0, count).join('   ')
+    const w = text.length * 6.7 + 18
+    return { w, draw: x => `<rect x="${x}" y="${mid - 11}" width="${f(w)}" height="22" rx="3" fill="#060606" stroke="#000"/>` + T(x + w / 2, mid + 4, text, { size: 11, font: MONO, anchor: 'middle', fill: '#f2f2ee' }) }
+  }
+  const ms = meters(n).map(meter)
+  const room = W - ctl - 14 - 12
+  const need = ms.reduce((sum, m) => sum + m.w + 12, 0)
+  const count = [3, 2, 1].find(c => need + screen(c).w <= room) ?? 0
+  return {
+    back: (x, w) => `<rect x="${x}" width="${w}" height="${H}" fill="url(#al)"/><rect x="${x}" width="${w}" height="${H}" fill="url(#br)"/>`,
+    body: lay(14, W - ctl - 12, count ? [...ms, screen(count)] : ms, 12),
+    defs: DEFS,
+    ground: M.m1,
+    edge: M.edge,
+    ink: '#cfcfca',
+    rule: 'rgba(0,0,0,0)',
+    light: true,
+  }
 }

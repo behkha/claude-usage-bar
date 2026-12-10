@@ -91,6 +91,8 @@ declare module 'claude-code' {
       fmOn: boolean
       /** Which mode the band draws, by its name in register.tsx's `SCENES` (`glass`, `lcd`, …). */
       scene: string
+      /** The band draws every card mode as its compact strip, one row tall; shared by every session through the store. */
+      compact: boolean
       /** When the mode picker was opened, epoch ms; 0 while it is closed. */
       picking: number
       ledger: UsageBarLedger | null

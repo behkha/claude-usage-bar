@@ -13,6 +13,9 @@
 import { ART_HEIGHT, CARD_HEIGHT, EDGE_SIDE, EDGE_TOP, cutLeft, cutRight, edgeLeft, edgeRight } from './card'
 import type { Gauge } from './card'
 import { RAIL, clock, dollars, short } from './glass'
+import { T } from './instruments'
+import { meters, num as figure, row, lay, extras } from './strip'
+import type { Item, Meter, StripDraw } from './strip'
 
 export type ClusterInput = {
   /** CSS px drawn across, and the narrowest the card could be. */
@@ -456,4 +459,42 @@ export const clusterLimitsAlt = (i: ClusterInput) => {
     i.model ? `${i.model.name} weekly ${Math.round(i.model.gauge.percent)}%` : null,
   ].filter(Boolean)
   return `${said.length ? `Limits: ${said.join(', ')}` : 'Limits'}, ${short(i.written)} tokens written`
+}
+
+// ---------- the strip ----------
+
+/** The compact card: the bars keep their slanted cells and the card its drive mode's colour; the drive mode is one word between two rules. */
+export const clusterStrip: StripDraw = (n, { W, H, ctl }) => {
+  const mid = H / 2
+  const mode = driveMode({ ...n, width: W, narrow: W, written: 0 })
+  const tone = TONE[mode]
+  const defs = `<linearGradient id="clb" x1="0" x2="1"><stop offset="0" stop-color="${tone.deep}"/><stop offset=".8" stop-color="${tone.body}"/><stop offset="1" stop-color="${tone.hi}"/></linearGradient>`
+  // A bar of slanted cells, as the cluster's bars are cut; the fill runs to `v`.
+  const bar = (x: number, w: number, h: number, v: number | null, clip: string) => {
+    const cells = Math.round(w / 7)
+    const slant = h * 0.45
+    let cut = ''
+    for (let k = 0; k < cells; k++) cut += `M${f(x + k * 7 + slant)} ${mid - h / 2}h5.4l${-slant} ${h}h-5.4z`
+    return (
+      `<clipPath id="${clip}"><path d="${cut}"/></clipPath><g clip-path="url(#${clip})"><rect x="${x}" y="${mid - h / 2}" width="${w + slant}" height="${h}" fill="#2a2a2c"/>` +
+      (v !== null ? `<rect x="${x}" y="${mid - h / 2}" width="${f(((w + slant) * v) / 100)}" height="${h}" fill="url(#clb)"/>` : '') +
+      '</g>'
+    )
+  }
+  const value = (x: number, v: string, unit: string, size = 14) => T(x, mid + size * 0.36, v, { size, weight: 600, fill: '#fff' }) + T(x + v.length * size * 0.58 + 1, mid + size * 0.36, unit, { size: 8.5, fill: GREY })
+  const meter = (m: Meter): Item =>
+    m.kind === 'ctx'
+      ? { w: 150, draw: x => bar(x, 98, 15, m.v, 'clc') + value(x + 112, figure(m), '%', 17) }
+      : { w: 96, draw: x => T(x, mid + 3, m.key, { size: 8, weight: 600, spacing: 0.9, fill: GREY }) + bar(x + 22, 35, 9, m.v, `cl${m.kind}`) + value(x + 66, figure(m), '%', 13) }
+  const word = mode.toUpperCase()
+  const ww = word.length * 7.6 + 8
+  const drive: Item = {
+    w: ww,
+    draw: x =>
+      `<line x1="${x}" y1="${mid - 9.5}" x2="${x + ww}" y2="${mid - 9.5}" stroke="${tone.rule}" stroke-width="1"/><line x1="${x}" y1="${mid + 9.5}" x2="${x + ww}" y2="${mid + 9.5}" stroke="${tone.rule}" stroke-width="1"/>` +
+      T(x + ww / 2, mid + 3.6, word, { size: 10, weight: 700, spacing: 1.6, anchor: 'middle', fill: tone.ink }),
+  }
+  const extra = ([, v]: [string, string]): Item => ({ w: v.length * 7.4, draw: x => T(x, mid + 4.4, v, { size: 12.5, weight: 500, fill: '#e2e2e4' }) })
+  const ms = meters(n).map(meter)
+  return { body: lay(14, W - ctl - 12, [ms[0]!, drive, ...ms.slice(1), ...extras(n).map(extra)], 16), defs, ground: BLACK, edge: tone.edge, ink: '#9a9a9a', rule: 'rgba(255,255,255,.12)' }
 }

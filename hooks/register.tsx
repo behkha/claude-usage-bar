@@ -3,28 +3,30 @@ import type { EngineInterface, Register, SessionContextUsage, SessionRateLimit }
 
 import type { UsageBarChild, UsageBarFamily, UsageBarFlaps, UsageBarLedger, UsageBarModelLimits, UsageBarMood, UsageBarNotice, UsageBarLive, UsageBarProject, UsageBarReading, UsageBarRunning, UsageBarWindow } from '../types'
 import { BLACK_LOOK, BLACK_PROBLEM } from './black'
-import { RAIL, glassAlt, glassArt, glassPlate, limitsAlt } from './glass'
+import { RAIL, glassAlt, glassArt, glassPlate, glassStrip, limitsAlt } from './glass'
 import type { GlassInput } from './glass'
-import { clusterAlt, clusterArt, clusterCentre, clusterLimitsAlt, clusterPlate, driveModeAlt } from './cluster'
+import { clusterAlt, clusterArt, clusterCentre, clusterLimitsAlt, clusterPlate, clusterStrip, driveModeAlt } from './cluster'
 import type { ClusterInput } from './cluster'
-import { tunerAlt, tunerArt, tunerLimitsAlt, tunerPlate } from './tuner'
+import { tunerAlt, tunerArt, tunerLimitsAlt, tunerPlate, tunerStrip } from './tuner'
 import type { TunerInput } from './tuner'
-import { FLIP_MS, boardAlt, boardArt, boardFaces, boardLimitsAlt, boardPlate } from './board'
+import { FLIP_MS, boardAlt, boardArt, boardFaces, boardLimitsAlt, boardPlate, boardStrip } from './board'
 import type { BoardInput } from './board'
-import { lcdAlt, lcdArt, lcdLimitsAlt, lcdPlate } from './lcd'
+import { lcdAlt, lcdArt, lcdLimitsAlt, lcdPlate, lcdStrip } from './lcd'
 import type { LcdInput } from './lcd'
 import { pickerArt, pickerPlate } from './picker'
 import type { InstrumentInput } from './instruments'
-import { vuAlt, vuArt, vuLimitsAlt, vuPlate } from './vu'
-import { cockpitAlt, cockpitArt, cockpitLimitsAlt, cockpitPlate } from './cockpit'
-import { panelAlt, panelArt, panelLimitsAlt, panelPlate } from './panel'
-import { nixieAlt, nixieArt, nixieLimitsAlt, nixiePlate } from './nixie'
-import { ART_HEIGHT, EDGE_TOP, SPACER, ZONE_HEIGHT } from './card'
+import { vuAlt, vuArt, vuLimitsAlt, vuPlate, vuStrip } from './vu'
+import { cockpitAlt, cockpitArt, cockpitLimitsAlt, cockpitPlate, cockpitStrip } from './cockpit'
+import { panelAlt, panelArt, panelLimitsAlt, panelPlate, panelStrip } from './panel'
+import { nixieAlt, nixieArt, nixieLimitsAlt, nixiePlate, nixieStrip } from './nixie'
+import { ART_HEIGHT, EDGE_TOP, SPACER, STRIP_ART, STRIP_ZONE, ZONE_HEIGHT } from './card'
 import type { Gauge } from './card'
-import { branchLabel, detectProject, hexOf, projectAlt, sameProject } from './project'
-import { ARRIVAL_MS, CLASSIC_END, LIFT, TAB_STYLE, classicTop, lift, projectRoom, tabbedArt, updateTab, updateWords } from './tab'
+import { branchLabel, detectProject, hexOf, monogram, projectAlt, sameProject } from './project'
+import { ARRIVAL_MS, CLASSIC_END, LIFT, TAB_STYLE, classicTop, lift, projectRoom, tabbedArt, updateAlt, updateTab, updateWords } from './tab'
 import { checkUpdate, press, runCommand, syncNotice } from './update'
 import { textWidth } from './measure'
+import { BUTTON_PAD, KEY, KEY_PAD, STRIP_WIDE, stripAlt, stripCard } from './strip'
+import type { StripCard, StripDraw, StripInput } from './strip'
 import type { TabArt, TabMotion, TabStyle } from './tab'
 
 const windows = atom({ plugin: 'usage-bar', key: 'windows' } as const, [])
@@ -36,6 +38,7 @@ const familyOpen = atom({ plugin: 'usage-bar', key: 'familyOpen' } as const, fal
 const mood = atom({ plugin: 'usage-bar', key: 'mood' } as const, null)
 const fmOn = atom({ plugin: 'usage-bar', key: 'fmOn' } as const, false)
 const scene = atom({ plugin: 'usage-bar', key: 'scene' } as const, 'glass')
+const compact = atom({ plugin: 'usage-bar', key: 'compact' } as const, false)
 // What the Glass mode counts: tokens and tool calls as the session's events report them, and what the engine totals itself.
 // What moves while turns run: drawn on top of the totals and the readings, which count a turn at its end.
 const LIVE_START: UsageBarLive = { turns: {}, usd: null, context: null }
@@ -87,6 +90,9 @@ const motionOf = async ($: EngineInterface, busy: boolean): Promise<TabMotion> =
  * A transparent drawing that only takes room: the taller zone above a lowered card, the gap that keeps the rail's buttons on it.
  * Every drawing needs an `alt`: the desktop app drops one with an empty `alt`, and the room it held with it.
  */
+/** The project's monogram, as the tab draws it, for Classic's strip, where the name and branch are the app's text. */
+const monogramSvg = (name: string) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><rect width="16" height="16" rx="4" fill="${hexOf(name)}"/><text x="8" y="11" text-anchor="middle" font-family="-apple-system,system-ui,sans-serif" font-size="8.5" font-weight="800" fill="#000">${esc(monogram(name))}</text></svg>`
 const gap = (width: number, height: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="#000" fill-opacity="0"/></svg>`
 
 // ---------- the modes ----------
@@ -137,6 +143,22 @@ const pollScene = async ($: EngineInterface) => {
   const stored = await $.store.get(SCENE_STORE).catch(() => undefined)
   if (isScene(stored) && stored !== (await read($, scene))) await update($, scene, () => stored)
 }
+
+// The compact view: one switch for every mode and every session, kept as the mode is. The toggle key is the rail's
+// last in the full card (▂, to the low card) and the row's last in the strip (▆, back to the tall one): the same
+// corner in both. The picker opens at full height from a strip, and the strip comes back once it closes.
+const COMPACT_STORE = 'compact'
+const toggleCompact = async ($: EngineInterface) => {
+  const to = !(await read($, compact))
+  await update($, compact, () => to)
+  await $.store.set(COMPACT_STORE, to).catch(() => undefined)
+}
+const pollCompact = async ($: EngineInterface) => {
+  const stored = await $.store.get(COMPACT_STORE).catch(() => undefined)
+  if (typeof stored === 'boolean' && stored !== (await read($, compact))) await update($, compact, () => stored)
+}
+/** A drawing of a strip's key row would raise it this many px: the zone's middle stands below the strip's (as the rail's does on the full card). */
+const KEY_LIFT = 5
 
 // The band's width is given in cells of the code font, not in pixels, and the
 // font's advance is not known here. So the card is drawn for the widest the
@@ -299,6 +321,19 @@ const forgetBoard = async ($: EngineInterface) => {
  * A new card mode is its drawing file, its line here, its name and glyph among the scenes above, and its look
  * under the project tab in `TAB_STYLE` (tab.ts).
  */
+/** Each card mode's compact strip (strip.ts lays it out): a new card mode adds its line here too. */
+const STRIPS: Partial<Record<Scene, StripDraw>> = { glass: glassStrip, cluster: clusterStrip, tuner: tunerStrip, board: boardStrip, vu: vuStrip, nixie: nixieStrip, cockpit: cockpitStrip, lcd: lcdStrip, panel: panelStrip }
+const stripCards = new Map<string, StripCard>()
+const stripOf = (mode: Scene, draw: StripDraw, input: StripInput): StripCard => {
+  const key = `${mode}${JSON.stringify(input)}`
+  let hit = stripCards.get(key)
+  if (!hit) {
+    hit = stripCard(draw, input)
+    if (stripCards.size >= 8) stripCards.delete(stripCards.keys().next().value as string)
+    stripCards.set(key, hit)
+  }
+  return hit
+}
 const CARDS: Partial<Record<Scene, (n: CardNumbers) => Strip>> = {
   glass: n =>
     glassFor({
@@ -742,11 +777,11 @@ const weatherFigure = (history: readonly UsageBarReading[], after: number): Figu
   return figure(parts, alt, 0)
 }
 
-const desktopFigures = (rows: Row[], history: readonly UsageBarReading[]): Figure[] => {
+const desktopFigures = (rows: Row[], history: readonly UsageBarReading[], resets = true): Figure[] => {
   // Each figure carries the space after it, so the next one follows at the
   // same rhythm, or starts a row flush when it wraps.
   const weather = weatherFigure(history, GAP_GROUP)
-  return [...rows.map(r => windowFigure(r, GAP_GROUP)), ...(weather ? [weather] : [])]
+  return [...rows.map(r => windowFigure(resets ? r : { ...r, left: null }, GAP_GROUP)), ...(weather ? [weather] : [])]
 }
 
 // ---------- marks for the family line and the list ----------
@@ -1678,11 +1713,8 @@ const react = async ($: EngineInterface, reaction: Behaviour, ms = REACTION_MS) 
   $.clock.after(ms + 50, () => void update($, now, () => Date.now()))
 }
 
-/**
- * The room a plain Button keeps right of its text, measured in the desktop app: its label ended 20 px inside the
- * update tab's edge where 11 were planned, and so stood 9 px nearer the lamp.
- */
-const BUTTON_PAD = 9
+// The room a plain Button keeps right of its text (BUTTON_PAD, strip.ts), measured in the desktop app: the update
+// label ended 20 px inside the update tab's edge where 11 were planned, and so stood 9 px nearer the lamp.
 /** A blank the width of an en, about 6 px at the band's 12 px: the update Button's text on a light tab, which draws its own label. */
 const BLANK = '\u2002'
 const BLANK_PX = 6
@@ -1728,10 +1760,12 @@ export const register: Register = on => {
     void pollFamily($)
     void pollFm($)
     void pollScene($)
+    void pollCompact($)
     $.clock.every(POLL_MS, () => {
       void pollFamily($)
       void pollFm($)
       void pollScene($)
+      void pollCompact($)
       // What another session found or installed.
       void syncNotice($).catch(() => undefined)
     })
@@ -1905,20 +1939,63 @@ export const register: Register = on => {
 
       const finished = fam ? finishedOf(fam.children) : 0
       const current = modeOf(await read($, scene))
-      // The two controls, the same in every mode. The mode button shows the mode's glyph and opens the picker.
-      // Claude FM is a note at rest; while it plays, a clay stop and a moving equalizer.
+      // The picker opens at full height from a strip; the strip comes back once it closes.
+      const pickOpen = isPicking(await read($, picking), clock)
+      const compactOn = !!(await read($, compact))
+      const low = !pickOpen && compactOn
+      // The controls, the same in every mode. The mode button shows the mode's glyph and opens the picker.
       // No `label` on these: the desktop app draws a label in place of the children, as words across the plate.
       const sceneButton = (
         <Button key="scene" plain onPress={() => void togglePicker($)}>
           <Text dimColor>{SCENE_GLYPH[current]}</Text>
         </Button>
       )
-      const fmButton = (
+      // Claude FM is a note at rest. While it plays its key is the moving equalizer: a drawing under a Button of
+      // blank text, which takes the press (a Button holds only text).
+      const fmKey = fm ? (
+        <Box alignItems="center" justifyContent="center">
+          <Box position="absolute" top={0} bottom={0} left={0} right={0} alignItems="center" justifyContent="center">
+            <Svg source={eq.source} alt={eq.alt} width={eq.width} height={eq.height} isInteractive />
+          </Box>
+          <Button key="claude-fm" plain onPress={() => void toggleFm($)}>
+            <Text>{BLANK.repeat(2)}</Text>
+          </Button>
+        </Box>
+      ) : (
         <Button key="claude-fm" plain onPress={() => void toggleFm($)}>
-          {fm ? <Text color="claude">■</Text> : <Text dimColor>♪</Text>}
+          <Text dimColor>♪</Text>
         </Button>
       )
-      const fmPlaying = fm ? <Svg source={eq.source} alt={eq.alt} width={eq.width} height={eq.height} isInteractive /> : null
+      // The toggle shows the size it leads to: ▂ the strip, ▆ the full card.
+      const sizeButton = (
+        <Button key="usage-bar-size" plain onPress={() => void toggleCompact($)}>
+          <Text dimColor>{compactOn ? '▆' : '▂'}</Text>
+        </Button>
+      )
+      const familyButton =
+        fam && fam.needs + fam.working + fam.idle > 0 ? (
+          <Button key="family" plain onPress={toggle}>
+            <Text color={fam.needs > 0 ? 'warning' : undefined} dimColor={fam.needs === 0}>{`${fam.needs + fam.working + fam.idle}${open ? '▾' : '▸'}`}</Text>
+          </Button>
+        ) : null
+      // A key of the strip's row: at least KEY px wide, so the plate's drawing knows where it stands.
+      const key = (el: JSX.Element) => (
+        <Box flexDirection="column" alignItems="center">
+          {el}
+          <Svg source={gap(KEY, 1)} alt="Band" width={KEY} height={1} />
+        </Box>
+      )
+      const familyList =
+        open && fam ? (
+          <Box flexDirection="column">
+            {childRows(fam.children, 0)}
+            {finished ? (
+              <Box paddingLeft={3}>
+                <Text dimColor>{`${finished} finished`}</Text>
+              </Box>
+            ) : null}
+          </Box>
+        ) : null
       // The update tab at the card's top-right, laid from the band's right end as the plate is, its base on the
       // card's top edge. A Button holds only text, so the tab is a drawing and its label a Button laid over it.
       const updateLayers = (mode: Scene) => {
@@ -1963,7 +2040,6 @@ export const register: Register = on => {
       }
 
       // While the picker is open, every mode draws the picker's card, Classic too.
-      const pickOpen = isPicking(await read($, picking), clock)
       const card = pickOpen ? (n: CardNumbers): Strip => ({ art: pickerArt(n.shape.cols * 2), alt: 'Modes', plate: pickerPlate(), limits: 'Modes', centre: null }) : CARDS[current]
       // The scene whose colours the card wears: the picker wears Board's.
       const look: Scene = pickOpen ? BOARD : current
@@ -1997,13 +2073,75 @@ export const register: Register = on => {
           family: !!fam && fam.needs + fam.working + fam.idle > 0,
           flip: null,
         }
-        if (look === BOARD && !pickOpen) numbers.flip = await flipOf($, numbers)
+        // A strip's flaps do not turn: the Board's are kept only while it draws the full card.
+        if (look === BOARD && !pickOpen && !low) numbers.flip = await flipOf($, numbers)
         else await forgetBoard($)
+        const proj = await projectOf($)
+
+        const drawStrip = low ? STRIPS[current] : undefined
+        if (drawStrip) {
+          // The compact strip: the project leads it and the update notice stands before the keys, with no room above.
+          const s = stripOf(current, drawStrip, {
+            five: numbers.five,
+            seven: numbers.seven,
+            model: numbers.model,
+            context: numbers.context,
+            usd: numbers.usd,
+            turns: numbers.turns,
+            minutes: numbers.minutes,
+            width: shape.cols * 2,
+            narrow: shape.narrow,
+            family: numbers.family,
+            project: proj,
+            notice: note,
+          })
+          const said = stripAlt(numbers)
+          return (
+            <Box flexDirection="column">
+              <Box position="relative" marginBottom={-BLEED_Y}>
+                <Box position="absolute" top={-BLEED_Y} bottom={-BLEED_Y} left={-BLEED_X} right={SCENE_STOP} overflow="hidden">
+                  <Box flexDirection="row" flexWrap="nowrap">
+                    <Box flexShrink={0}>
+                      <Svg source={s.art.source} alt={proj ? `${projectAlt(proj)}. ${said}` : said} width={s.art.width} height={STRIP_ART} />
+                    </Box>
+                  </Box>
+                </Box>
+                <Box position="absolute" top={-BLEED_Y} right={-BLEED_X}>
+                  <Svg source={s.plate.source} alt={note ? updateAlt(note) : 'Band'} width={s.plate.width} height={s.plate.height} />
+                </Box>
+                <Svg source={gap(16, STRIP_ZONE)} alt="Band" width={16} height={STRIP_ZONE} />
+                {/* The key row at the strip's right end, the update notice's press first. Raised a little: the zone's middle stands below the strip's. */}
+                <Box position="absolute" top={0} bottom={0} right={-1} flexDirection="column" justifyContent="center">
+                  <Box flexDirection="row" alignItems="center">
+                    {note && s.notice ? (
+                      <Button key="usage-bar-update" plain onPress={takeUpdate}>
+                        {s.printsNotice ? (
+                          <Text>{BLANK.repeat(Math.max(1, Math.round(s.notice.width / BLANK_PX)))}</Text>
+                        ) : (
+                          <Text bold dimColor={note.phase === 'updating'}>
+                            {s.notice.word}
+                          </Text>
+                        )}
+                        {s.printsNotice || !s.notice.version ? null : <Text dimColor>{` ${s.notice.version}`}</Text>}
+                      </Button>
+                    ) : null}
+                    {familyButton ? key(familyButton) : null}
+                    {key(sceneButton)}
+                    {key(fmKey)}
+                    {key(sizeButton)}
+                    <Svg source={gap(KEY_PAD, 1)} alt="Band" width={KEY_PAD} height={1} />
+                  </Box>
+                  <Svg source={gap(1, KEY_LIFT)} alt="Band" width={1} height={KEY_LIFT} />
+                </Box>
+              </Box>
+              {familyList}
+              {below}
+            </Box>
+          )
+        }
         const strip = card(numbers)
 
-        const others = fam ? fam.needs + fam.working + fam.idle : 0
         // With a project or an update notice, every drawing of the card is lowered by the tab's height and the tabs stand in the room above.
-        const proj = await projectOf($)
         const up = proj || note ? LIFT : 0
         // At the narrowest the pane could be, the project tab gives way to the update tab.
         const art = up ? tabbedArt(strip.art, ART_HEIGHT, proj, await motionOf($, e.props.isWorking), TAB_STYLE[look], projectRoom(note, shape.narrow)) : strip.art.source
@@ -2063,30 +2201,15 @@ export const register: Register = on => {
               <Box position="absolute" top={0} bottom={0} right={-1} flexDirection="column" alignItems="center" justifyContent="center">
                 {/* Centred in the whole zone, the column sits half a tab high; a gap of a whole tab brings it back onto the card. */}
                 {up ? <Svg source={gap(1, up)} alt="Band" width={1} height={up} /> : null}
-                {fam && others > 0 ? (
-                  <Button key="family" plain onPress={toggle}>
-                    <Text color={fam.needs > 0 ? 'warning' : undefined} dimColor={fam.needs === 0}>{`${others}${open ? '▾' : '▸'}`}</Text>
-                  </Button>
-                ) : null}
+                {familyButton}
                 {sceneButton}
-                {fmButton}
-                {/* A row kept for the equalizer whether or not it shows, so the buttons stay put when Claude FM starts. */}
-                <Box height={1} alignItems="center">
-                  {fmPlaying}
-                </Box>
+                {fmKey}
+                {/* The toggle, in the row once kept for Claude FM's equalizer, which now stands on Claude FM's own key. */}
+                {sizeButton}
               </Box>
               {updateButton}
             </Box>
-            {open && fam ? (
-              <Box flexDirection="column">
-                {childRows(fam.children, 0)}
-                {finished ? (
-                  <Box paddingLeft={3}>
-                    <Text dimColor>{`${finished} finished`}</Text>
-                  </Box>
-                ) : null}
-              </Box>
-            ) : null}
+            {familyList}
             {below}
           </Box>
         )
@@ -2104,6 +2227,51 @@ export const register: Register = on => {
       )
       const stage = clawdStage(behaviour, fm)
       const proj = await projectOf($)
+      if (low) {
+        // Classic's strip: one line, Clawd at half size, the meters on one row that never wraps, the project leading
+        // it and the update notice before the same keys as the cards'. The reset times show only where they fit.
+        const narrow = stripShape(e.props.bodyColumns ?? 80).narrow
+        const wide = narrow >= STRIP_WIDE
+        const words = note ? updateWords(note) : null
+        return (
+          <Box flexDirection="column">
+            <Box flexDirection="row" alignItems="center">
+              {proj ? (
+                <Box flexDirection="row" alignItems="center" flexShrink={0} marginRight={2}>
+                  <Svg source={monogramSvg(proj.name)} alt={projectAlt(proj)} width={16} height={16} />
+                  <Box marginLeft={1}>
+                    <Text bold>{proj.name}</Text>
+                  </Box>
+                  {wide ? <Text dimColor>{`  ${branchLabel(proj)}`}</Text> : null}
+                </Box>
+              ) : null}
+              <Svg source={stage.source} alt={stage.alt} width={stage.width / 2} height={stage.height / 2} isInteractive />
+              <Box flexDirection="row" flexWrap="nowrap" alignItems="center" flexGrow={1} flexShrink={1} minWidth={0} marginLeft={1} overflow="hidden">
+                {desktopFigures(rows, history, narrow > 640).map(p => (
+                  <Box flexShrink={0}>
+                    <Svg source={p.source} alt={p.alt} width={p.width} height={p.height} isInteractive={p.animated} />
+                  </Box>
+                ))}
+              </Box>
+              <Box flexDirection="row" alignItems="center" flexShrink={0}>
+                {words && note ? (
+                  <Button key="usage-bar-update" plain onPress={takeUpdate}>
+                    <Text color={words.color}>{note.phase === 'updating' ? '◌' : '●'}</Text>
+                    <Text bold dimColor={note.phase === 'updating'}>{` ${words.word}`}</Text>
+                    {wide ? <Text dimColor>{` ${words.version}`}</Text> : null}
+                  </Button>
+                ) : null}
+                {familyButton}
+                {sceneButton}
+                {fmKey}
+                {sizeButton}
+              </Box>
+            </Box>
+            {familyList}
+            {below}
+          </Box>
+        )
+      }
       // Classic has no drawing behind it, so its top edge is drawn here: the tab rising from it, as in the card modes.
       const motion = await motionOf($, e.props.isWorking)
       const topShape = stripShape(e.props.bodyColumns ?? 80)
@@ -2167,10 +2335,9 @@ export const register: Register = on => {
                   ))}
                 </Box>
                 <Box flexDirection="row" alignItems="center" flexShrink={0}>
-                  {/* The equalizer leads, so neither button moves when it appears. */}
-                  {fmPlaying}
                   {sceneButton}
-                  {fmButton}
+                  {fmKey}
+                  {sizeButton}
                 </Box>
               </Box>
             </Box>

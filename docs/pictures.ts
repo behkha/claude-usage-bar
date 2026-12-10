@@ -8,26 +8,28 @@
 // It needs Google Chrome, which takes the pictures; set CHROME to its binary
 // where it is not in the usual place on macOS.
 //
-// A new card mode adds one line to MODES and its pictures to SHOTS.
+// A new card mode adds one line to MODES, one to STRIPS, and its pictures to SHOTS.
 
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { ART_HEIGHT, CARD_HEIGHT, EDGE_SIDE, EDGE_TOP } from '../hooks/card'
+import { ART_HEIGHT, CARD_HEIGHT, EDGE_SIDE, EDGE_TOP, STRIP_ART, STRIP_HEIGHT } from '../hooks/card'
 import type { Gauge } from '../hooks/card'
-import { clusterArt, clusterCentre, clusterPlate } from '../hooks/cluster'
-import { RAIL, glassArt, glassPlate } from '../hooks/glass'
-import { tunerArt, tunerPlate } from '../hooks/tuner'
-import { boardArt, boardPlate } from '../hooks/board'
-import { lcdArt, lcdPlate } from '../hooks/lcd'
-import { vuArt, vuPlate } from '../hooks/vu'
-import { cockpitArt, cockpitPlate } from '../hooks/cockpit'
-import { panelArt, panelPlate } from '../hooks/panel'
-import { nixieArt, nixiePlate } from '../hooks/nixie'
+import { clusterArt, clusterCentre, clusterPlate, clusterStrip } from '../hooks/cluster'
+import { RAIL, glassArt, glassPlate, glassStrip } from '../hooks/glass'
+import { tunerArt, tunerPlate, tunerStrip } from '../hooks/tuner'
+import { boardArt, boardPlate, boardStrip } from '../hooks/board'
+import { lcdArt, lcdPlate, lcdStrip } from '../hooks/lcd'
+import { vuArt, vuPlate, vuStrip } from '../hooks/vu'
+import { cockpitArt, cockpitPlate, cockpitStrip } from '../hooks/cockpit'
+import { panelArt, panelPlate, panelStrip } from '../hooks/panel'
+import { nixieArt, nixiePlate, nixieStrip } from '../hooks/nixie'
 import { ARRIVAL_MS, LIFT, TAB_STYLE, lift, projectRoom, tabbedArt, updateTab } from '../hooks/tab'
 import type { TabArt } from '../hooks/tab'
+import { LABEL_X, keyCentre, stripCard } from '../hooks/strip'
+import type { StripDraw } from '../hooks/strip'
 import type { UsageBarNotice, UsageBarProject } from '../types'
 
 // ---------- the example session ----------
@@ -46,10 +48,12 @@ type Numbers = {
   minutes: number
 }
 const limit = (percent: number, pace: number, left: string, level: Gauge['level'] = 'ok'): Gauge => ({ percent, pace, left, level })
-// The session the README shows everywhere, then the same session with its limits barely touched, and pushed hard.
+// The session the README shows everywhere, then the same session with its limits barely touched, before its first
+// reading, and pushed hard.
 const SESSIONS = {
   normal: { context: { percent: 62, tokens: 620_000, window: 1_000_000 }, five: limit(34, 0.357, '3h 13m'), seven: limit(58, 0.679, '2d 6h'), model: { name: 'FABLE', gauge: limit(41, 0.679, '2d 6h') }, usd: 21.37, minutes: 318, turns: 61, written: 148_000, read: 2_400_000, cache: 91, tools: 212 },
   eco: { context: { percent: 18, tokens: 180_000, window: 1_000_000 }, five: limit(12, 0.5, '2h 30m'), seven: limit(31, 0.679, '2d 6h'), model: { name: 'FABLE', gauge: limit(22, 0.679, '2d 6h') }, usd: 3.42, minutes: 41, turns: 9, written: 21_400, read: 310_000, cache: 84, tools: 31 },
+  fresh: { context: null, five: limit(4, 0.1, '4h 30m'), seven: limit(31, 0.679, '2d 6h'), model: { name: 'FABLE', gauge: limit(22, 0.679, '2d 6h') }, usd: null, minutes: 0, turns: 0, written: 0, read: 0, cache: null, tools: 0 },
   sport: { context: { percent: 91, tokens: 910_000, window: 1_000_000 }, five: limit(81, 0.6, '2h 0m', 'ahead'), seven: limit(74, 0.679, '2d 6h'), model: { name: 'FABLE', gauge: limit(88, 0.679, '2d 6h', 'ahead') }, usd: 64.1, minutes: 505, turns: 118, written: 392_000, read: 6_100_000, cache: 93, tools: 455 },
 } satisfies Record<string, Numbers>
 type Session = keyof typeof SESSIONS
@@ -103,10 +107,24 @@ const MODES = {
   },
 } satisfies Record<string, (n: Numbers, width: number) => Card>
 type Mode = keyof typeof MODES
+/** How each card mode draws its compact strip. */
+const STRIPS: Record<Mode, StripDraw> = { glass: glassStrip, cluster: clusterStrip, tuner: tunerStrip, board: boardStrip, vu: vuStrip, nixie: nixieStrip, cockpit: cockpitStrip, lcd: lcdStrip, panel: panelStrip }
 
 // ---------- the pictures ----------
 
-type Placed = { mode: Mode; session: Session; width: number; left: number; top: number; project?: UsageBarProject; notice?: UsageBarNotice }
+type Placed = {
+  mode: Mode
+  session: Session
+  width: number
+  left: number
+  top: number
+  project?: UsageBarProject
+  notice?: UsageBarNotice
+  /** The compact strip in place of the full card; its key row with the child-sessions key, and with Claude FM playing. */
+  compact?: boolean
+  family?: boolean
+  fm?: boolean
+}
 type Shot = {
   /** The file under docs/images. */
   file: string
@@ -168,6 +186,28 @@ const narrowTabbed = (mode: Mode, file: string, width = NARROW_W): Shot => ({
 const NOTICE: UsageBarNotice = { version: '0.2.0', phase: 'available', since: 0 }
 const CLOSE_W = 430
 
+/** A mode's strips, one above the other: wide, the README's width at rest, hot with Claude FM playing, with the project and the update folded in, and narrower to the narrowest, before the first reading. */
+const STRIP_GAP = 16
+const compactShot = (mode: Mode): Shot => {
+  const rows: Array<Omit<Placed, 'mode' | 'left' | 'top'>> = [
+    { session: 'normal', width: 1100, family: true },
+    { session: 'normal', width: 767, family: true },
+    { session: 'sport', width: 767, family: true, fm: true },
+    { session: 'normal', width: 767, family: true, project: PROJECTS[0], notice: NOTICE },
+    { session: 'normal', width: 480 },
+    { session: 'normal', width: 480, project: PROJECTS[0], notice: NOTICE },
+    { session: 'fresh', width: 360 },
+  ]
+  return {
+    file: `${mode}-compact.png`,
+    scale: 2,
+    ground: '#0a0a0a',
+    width: 1100 + 2 * MARGIN_X,
+    height: rows.length * STRIP_HEIGHT + (rows.length - 1) * STRIP_GAP + 2 * MARGIN_Y,
+    cards: rows.map((r, n) => ({ ...r, mode, compact: true, left: MARGIN_X, top: MARGIN_Y + n * (STRIP_HEIGHT + STRIP_GAP) })),
+  }
+}
+
 const SHOTS: Shot[] = [
   { file: 'cluster.png', width: WHOLE + 2 * MARGIN_X, height: CARD_HEIGHT + 2 * MARGIN_Y, scale: 2, cards: [whole('cluster', 'normal')] },
   // Close-ups: the same card three times as large, cut where the picture ends.
@@ -217,6 +257,7 @@ const SHOTS: Shot[] = [
     height: CARD_HEIGHT + LIFT + 2 * MARGIN_Y,
     cards: [{ ...whole('glass', 'normal'), left: CLOSE_W - MARGIN_X - WHOLE, project: PROJECTS[0], notice: NOTICE }],
   },
+  ...(Object.keys(STRIPS) as Mode[]).map(compactShot),
 ]
 
 // ---------- laying a card out, as the band does ----------
@@ -234,15 +275,61 @@ const modeGlyph = (mode: Mode) =>
     : mode === 'board'
     ? '<g fill="none" stroke="#9a9a9a" stroke-width="1.1"><rect x="10.8" y="41.3" width="10.4" height="10.4"/><path d="M14.3 41.3v10.4M17.7 41.3v10.4M10.8 44.8h10.4M10.8 48.2h10.4"/></g>'
     : `<circle cx="16" cy="46.5" r="5.2" fill="none" stroke="#9a9a9a" stroke-width="1.1"/><path d="M10.8 46.5a5.2 5.2 0 0 0 10.4 0Z" transform="rotate(${HALF[mode] ?? 0} 16 46.5)"/>`
-// Drawn round 27, 46.5 and 66, then raised to where the app stands them: their centres measured at 20.5, 40 and 60.
+// Drawn round 27, 46.5, 66 and 85.5, then raised to where the app stands them: their centres measured at 20.5, 40 and
+// 60, and the toggle a row below, where the row kept for Claude FM's equalizer stood.
 const RAIL_RISE = 6.5
+/** The toggle's faces: in the full card the low card it leads to, in the strip the tall one. */
+const TO_STRIP = '▂'
+const TO_FULL = '▆'
 const railButtons = (mode: Mode) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${RAIL}" height="${CARD_HEIGHT}" viewBox="0 0 ${RAIL} ${CARD_HEIGHT}" font-family="-apple-system,system-ui,sans-serif" fill="#9a9a9a"><g transform="translate(0 -${RAIL_RISE})">` +
   '<text x="16" y="31" font-size="12" text-anchor="middle">3▸</text>' +
   modeGlyph(mode) +
-  '<text x="16" y="71" font-size="13" text-anchor="middle">♪</text></g></svg>'
+  '<text x="16" y="71" font-size="13" text-anchor="middle">♪</text>' +
+  `<text x="16" y="90.5" font-size="13" text-anchor="middle">${TO_STRIP}</text></g></svg>`
+/** Claude FM's key while it plays: the equalizer, in the app's clay. */
+const equalizer = (cx: number, cy: number) => [5, 10, 4, 8].map((h, k) => `<rect x="${cx - 7.2 + k * 4}" y="${cy - h / 2}" width="2.4" height="${h}" rx="1" fill="#d97757"/>`).join('')
+/** The strip's key row, the app's own buttons, left to right: child sessions, mode, Claude FM, toggle. */
+const stripKeys = (p: Placed, inner: number, ink: string) => {
+  const H = STRIP_HEIGHT
+  const glyphs = [TO_FULL, p.fm ? 'eq' : '♪', 'mode', ...(p.family ? ['3▸'] : [])]
+  const keys = glyphs
+    .map((g, k) => {
+      const cx = keyCentre(inner, k)
+      if (g === 'eq') return equalizer(cx, H / 2)
+      if (g === 'mode') return `<g transform="translate(${cx - 16} ${H / 2 - 46.5})" fill="${ink}">${modeGlyph(p.mode)}</g>`
+      return `<text x="${cx}" y="${H / 2 + 4.5}" font-size="${g.length > 1 ? 12 : 13}" text-anchor="middle" fill="${g === '3▸' ? '#da9e25' : ink}">${g}</text>`
+    })
+    .join('')
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${inner}" height="${H}" viewBox="0 0 ${inner} ${H}" font-family="-apple-system,system-ui,sans-serif">${keys}</svg>`
+}
+
+/** Where the band's art stops, from the card's right edge: 8 cells of about 8 px, past a cell of the card's own. */
+const STRIP_ART_STOP = 72
+/** A compact strip as the band lays it: its two drawings, the key row, and the notice's label where the app prints it. */
+const stripHtml = (p: Placed) => {
+  const draw = STRIPS[p.mode]
+  const n = SESSIONS[p.session]
+  const strip = stripCard(draw, { ...n, width: 2400, narrow: p.width, family: !!p.family, project: p.project ?? null, notice: p.notice ?? null })
+  const img = (src: string, w: number, h: number, style: string) => `<img src="${uri(src)}" width="${w}" height="${h}" style="${style}">`
+  const H = STRIP_HEIGHT
+  // The notice's label is the app's Button over the plate: drawn here where the plate does not print it.
+  const label = strip.notice && !strip.printsNotice
+    ? `<svg xmlns="http://www.w3.org/2000/svg" width="${strip.inner}" height="${H}" viewBox="0 0 ${strip.inner} ${H}"><text x="${LABEL_X}" y="${H / 2 + 4.2}" font-family="-apple-system,system-ui,sans-serif" font-size="12" fill="#f2f2f2"><tspan font-weight="700">${strip.notice.word}</tspan>${strip.notice.version ? `<tspan fill="#9a9a9a"> ${strip.notice.version}</tspan>` : ''}</text></svg>`
+    : ''
+  return (
+    `<div style="position:absolute;left:${p.left}px;top:${p.top}px;width:${p.width}px;height:${H}px;overflow:hidden">` +
+    // The art stops under the plate, as the band's does (8 cells short of its right end), so the plate's corners are its own.
+    `<div style="position:absolute;top:${-EDGE_TOP}px;left:${-EDGE_SIDE}px;right:${STRIP_ART_STOP}px;height:${STRIP_ART}px;overflow:hidden">${img(strip.art.source, strip.art.width, STRIP_ART, 'max-width:none')}</div>` +
+    img(strip.plate.source, strip.plate.width, strip.plate.height, `position:absolute;top:${-EDGE_TOP}px;right:${-EDGE_SIDE}px`) +
+    (label ? img(label, strip.inner, H, 'position:absolute;top:0;right:0') : '') +
+    img(stripKeys(p, strip.inner, strip.ink), strip.inner, H, 'position:absolute;top:0;right:0') +
+    '</div>'
+  )
+}
 
 const cardHtml = (p: Placed) => {
+  if (p.compact) return stripHtml(p)
   const drawn = MODES[p.mode](SESSIONS[p.session], p.width)
   // With a project or an update notice, every drawing is lowered by the tab's height and the tabs stand above, as the band lays them.
   const up = p.project || p.notice ? LIFT : 0

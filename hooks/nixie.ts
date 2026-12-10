@@ -10,6 +10,8 @@
 
 import { CARD_HEIGHT, leftEnd, rightEnd } from './card'
 import { RAIL } from './glass'
+import { num as figure, row } from './strip'
+import type { Item, Meter, StripDraw } from './strip'
 import type { InstrumentInput } from './instruments'
 import { HN, T, contextHot, contextOf, esc, f, hot, limitsAlt, limitsOf, numbersAlt, pct, roomOf, stationRow } from './instruments'
 
@@ -97,3 +99,34 @@ export function nixiePlate(i: InstrumentInput): { source: string; width: number;
 
 export const nixieAlt = numbersAlt
 export const nixieLimitsAlt = (i: InstrumentInput) => limitsAlt(limitsOf(i))
+
+// ---------- the strip ----------
+
+/** The compact card's labels: a shade lighter than the card's, to hold up at the strip's size. */
+const STRIP_LABEL = '#cfa582'
+/** The compact card: the context in tubes with their ghost cathodes and the neon lamp; each limit an IN-13 bar tube with its cold pace mark. */
+export const nixieStrip: StripDraw = (n, { W, H, ctl }) => {
+  const mid = H / 2
+  const meter = (m: Meter): Item => {
+    if (m.kind === 'ctx') {
+      const digits = figure(m).replace('–', '-').padStart(2, ' ')
+      const tw = digits.length * 18
+      return {
+        w: tw + 26,
+        draw: x =>
+          [...digits].map((ch, k) => tube(x + k * 18, mid - 14, 16, 28, ch, 18, m.hot)).join('') +
+          T(x + tw + 2, mid + 5, '%', { size: 11, weight: 300, font: HN, fill: m.hot ? NX.red : NX.lit, extra: ' filter="url(#nxs)"' }) +
+          lamp(x + tw + 19, mid, m.hot),
+      }
+    }
+    return {
+      w: 112,
+      draw: x =>
+        T(x, mid + 3, m.key, { size: 7.5, weight: 600, spacing: 0.9, fill: STRIP_LABEL }) +
+        in13(x + 22, mid - 4.5, 54, m.v ?? 0, m.pace, m.hot) +
+        T(x + 83, mid + 4.6, `${figure(m)}%`, { size: 13, weight: 300, font: HN, fill: m.hot ? NX.red : NX.lit, extra: ' filter="url(#nxs)"' }),
+    }
+  }
+  const extra = ([, v]: [string, string]): Item => ({ w: v.length * 7.4 + 2, draw: x => T(x, mid + 4.8, v, { size: 13.5, weight: 300, font: HN, fill: NX.lit, extra: ' filter="url(#nxs)"' }) })
+  return { body: row(n, 12, W - ctl - 12, meter, extra, 16), defs: DEFS, ground: NX.ground, edge: NX.edge, ink: '#a08468', rule: NX.rule }
+}

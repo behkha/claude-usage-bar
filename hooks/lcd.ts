@@ -15,6 +15,8 @@
 import { CARD_HEIGHT, leftEnd, rightEnd } from './card'
 import type { Gauge } from './card'
 import { RAIL, clock, dollars, short } from './glass'
+import { extras, meters, num as figure } from './strip'
+import type { Meter, StripDraw } from './strip'
 
 export type LcdInput = {
   /** CSS px drawn across, and the narrowest the card could be. */
@@ -214,4 +216,53 @@ export const lcdLimitsAlt = (i: LcdInput) => {
   return stations(i)
     .map(([key, value]) => `${value} ${said[key] ?? ''}`.trim())
     .join(', ')
+}
+
+// ---------- the strip ----------
+
+/** The strip's dot pitch: one line of 5 x 7 characters fits its screen. */
+const STRIP_PITCH = 2.5
+/** The strip's screen: from x 6 of the card, 5 px from its top and bottom edges. */
+const STRIP_SX = 6
+const stripScreen = (x: number, w: number, H: number) =>
+  `<rect x="${f(x)}" y="5" width="${f(w)}" height="${H - 10}" rx="3" fill="url(#lb)"/><rect x="${f(x)}" y="5" width="${f(w)}" height="${H - 10}" rx="3" fill="none" stroke="#000" stroke-opacity=".45" stroke-width="2"/>`
+
+/** The compact card: one line of the same characters on the same screen; the backlight still turns amber, and a dot bar joins the context where cells are spare. */
+export const lcdStrip: StripDraw = (n, { W, H, ctl }) => {
+  const ms = meters(n)
+  const light = ms.some(m => m.hot) ? AMBER : GREEN
+  const sw = W - ctl - STRIP_SX - 2
+  const pitch = STRIP_PITCH
+  const cells = Math.floor((sw - 14) / (pitch * 6))
+  const seg = (m: Meter) => `${m.key} ${figure(m).replace('–', '-')}%`
+  /** The segments that fit on one line, two spaces apart, dropped from the end. */
+  const line = (segs: string[]) => {
+    const out = [...segs]
+    while (out.length > 1 && out.join('  ').length > cells) out.pop()
+    return out.join('  ')
+  }
+  const all = [...ms.map(seg), ...extras(n).map(e => e[1])]
+  const spare = cells - line(all).length
+  // A dot bar after the context, in the cells to spare once everything fits.
+  const barCells = spare >= 12 && line(all) === all.join('  ') ? Math.min(12, spare - 2) : 0
+  const first = seg(ms[0]!)
+  const said = barCells ? [`${first} ${' '.repeat(barCells)}`, ...all.slice(1)].join('  ') : line(all)
+  const px: Dots = { lit: [], ghost: [] }
+  const x0 = STRIP_SX + 8
+  const y = (H - 7 * pitch) / 2 + 0.25
+  text(px, x0, y, said.padEnd(cells).slice(0, cells), pitch)
+  if (barCells) {
+    const bx = x0 + (first.length + 1) * 6 * pitch
+    bar(px, bx, y + 2 * pitch, Math.floor((barCells * 6 * pitch) / BAR) - 1, ms[0]!.v ?? 0, [0, 0])
+  }
+  // The screen runs on under the plate, which draws its rounded end.
+  return {
+    body: stripScreen(STRIP_SX, 4000, H) + paths(px, light),
+    defs: backlight(light),
+    ground: BEZEL,
+    edge: EDGE,
+    ink: '#8f8f8f',
+    rule: 'rgba(255,255,255,0)',
+    tail: stripScreen(-20, 24, H),
+  }
 }

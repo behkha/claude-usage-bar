@@ -3,7 +3,15 @@
 // stations along the card, and the SVG print helpers.
 
 import type { Gauge } from './card'
-import { RAIL, clock, dollars, short } from './glass'
+import { RAIL } from './card'
+
+const trim = (v: string) => v.replace(/\.0$/, '')
+/** 85.7k, 1.2M: three figures at most. */
+export const short = (n: number) =>
+  n >= 1e6 ? `${trim((n / 1e6).toFixed(n >= 1e7 ? 0 : 1))}M` : n >= 1e3 ? `${trim((n / 1e3).toFixed(n >= 1e5 ? 0 : 1))}k` : String(Math.round(n))
+// Both stay within five figures, so a column never outgrows its width.
+export const clock = (minutes: number) => (minutes >= 6000 ? `${Math.floor(minutes / 60)}` : `${Math.floor(minutes / 60)}:${String(Math.floor(minutes % 60)).padStart(2, '0')}`)
+export const dollars = (usd: number) => `$${usd < 99.995 ? usd.toFixed(2) : Math.round(usd)}`
 
 /** What an instrument mode draws from. */
 export type InstrumentInput = {

@@ -28,9 +28,20 @@ The band has ten modes. Press the mode button and the card shows their names; pr
 
 In a terminal the band is a few lines of text meters.
 
+### Compact
+
+Every mode has a compact view: a strip one row of buttons tall, with all four meters in the mode's own style, then cost, time and turns where there is room. Press **▂**, the last key of the card's rail, to fold the card into the strip; press **▆**, the last key of the strip's row, to open it again. The key stands in the same corner in both. The choice holds for every mode and every session.
+
+![The Glass strip at four widths: at rest, hot with Claude FM playing, with the project and the update folded in, and before the first reading](docs/images/glass-compact.png)
+
+- **Narrow panes:** the session's numbers go first, then the limits from the last; the context stays.
+- **Keys:** child sessions, the mode, Claude FM and the toggle, in one row at the strip's right end. While Claude FM plays, its key is the moving equalizer.
+- **Project and update:** the project tab and the update tab fold into the strip: the project leads it and the update notice stands before the keys. Under about 600 px the branch and the version go.
+- **The mode list** opens at full height from the strip, and the strip comes back once you choose. The child-session list opens under it.
+
 ### The project tab
 
-With many sessions open across many repositories, the tab says which one this is. It rises from the card's top-left edge in every mode, and stands above Clawd in Classic.
+With many sessions open across many repositories, the tab says which one this is. It rises from the card's top-left edge in every mode, and stands above Clawd in Classic. In the compact view it folds into the strip's left end.
 
 ![Three sessions in three projects: a tab on each card with its name, branch and colour](docs/images/tab.png)
 
@@ -73,6 +84,10 @@ The drive mode is how hard the session pushes, and the whole card takes its colo
 
 In a narrow pane the numbers beside the list go first, the 5-hour limit with them, then the list; the gauges stay.
 
+The strip keeps the slanted bar cells and the drive mode's colour, with the drive mode as one word between two rules.
+
+![The Cluster strip at four widths and in its states](docs/images/cluster-compact.png)
+
 ### Tuner
 
 ![The Tuner card: the context figure, the dial with its amber needle, the session's numbers along its foot, and the limits on the plate](docs/images/tuner.png)
@@ -82,6 +97,10 @@ The dial is the context window in tokens, and the needle stands where the window
 On the plate each limit has a short scale of its own. The amber needle is what is used, and the hollow pointer above the scale is the pace: the share of the window gone by. A needle well past its pointer runs ahead and turns orange; near the limit's end it turns red. The wide plate adds each limit's reset time.
 
 ![The Tuner card in a calm, a steady and a pushed session](docs/images/tuner-sessions.png)
+
+In the strip the dial is the whole card: the scale in tokens with the amber needle, and a short scale with its needle and pace pointer for each limit.
+
+![The Tuner strip at four widths and in its states](docs/images/tuner-compact.png)
 
 ### Board
 
@@ -95,6 +114,10 @@ When a figure changes, its flaps turn over one after another. Reduced motion sho
 
 ![The Board card in a calm, a steady and a pushed session](docs/images/board-sessions.png)
 
+In the strip every figure stays on flaps, in one row.
+
+![The Board strip at four widths and in its states](docs/images/board-compact.png)
+
 ### VU
 
 ![The VU card: the context and 5-hour meters, the session's numbers, and the other limits on the plate](docs/images/vu.png)
@@ -107,6 +130,10 @@ In a narrow pane the numbers go first, then the 5-hour meter moves onto the plat
 
 ![The VU card in a narrow pane, the 5-hour limit on the plate](docs/images/vu-narrowest.png)
 
+In the strip each meter is an edgewise meter, red in its last fifth with the blue pace mark; the context's has the lamp.
+
+![The VU strip at four widths and in its states](docs/images/vu-compact.png)
+
 ### Nixie
 
 ![The Nixie card: the context in tubes, the session's numbers, and the limits in bar tubes](docs/images/nixie.png)
@@ -116,6 +143,10 @@ The context is in two tubes, with the unlit digits faintly visible behind the li
 ![The Nixie card in a calm, a steady and a pushed session](docs/images/nixie-sessions.png)
 
 In a narrow pane the numbers go from the right; the tubes stay.
+
+In the strip the context stays in tubes and each limit is a bar tube.
+
+![The Nixie strip at four widths and in its states](docs/images/nixie-compact.png)
 
 ### Cockpit
 
@@ -127,6 +158,10 @@ The context is a rolling tape with the value boxed. The 5-hour and weekly limits
 
 In a narrow pane the data block goes first and the tapes shorten; narrower still, the reset times go.
 
+In the strip the context tape lies on its side with its boxed value; the limits keep the range stripe and the magenta pace mark, and the caution box stays.
+
+![The Cockpit strip at four widths and in its states](docs/images/cockpit-compact.png)
+
 ### LCD
 
 ![The LCD card: the context, each limit as a bar of dots, and the session's numbers on the plate](docs/images/lcd.png)
@@ -136,6 +171,10 @@ Every character is a cell of dots, with the unlit dots faintly visible. Each lim
 ![The LCD card in a calm, a steady and a pushed session](docs/images/lcd-sessions.png)
 
 In a narrow pane the reset times go first, then the bars shorten.
+
+The strip is one line of the same characters on the same screen, with a dot bar after the context where cells are spare.
+
+![The LCD strip at four widths and in its states](docs/images/lcd-compact.png)
 
 ### Panel
 
@@ -147,11 +186,17 @@ Each knob is one meter: blue for the context, green for the 5-hour limit, white 
 
 In a narrow pane the screen shrinks to the context figure, then goes; the knobs stay.
 
+In the strip the knobs are small caps with their lit rings and pace dots, the black screen holds the session's numbers, and the keys stand on dark caps.
+
+![The Panel strip at four widths and in its states](docs/images/panel-compact.png)
+
 ### Classic
 
 ![The Classic band: Clawd at a laptop beside the meters](docs/images/classic.png)
 
 Clawd follows what the session does: coding, reading, designing, shipping, leading child sessions, proud of a shipped turn, asleep after a long pause.
+
+Classic's compact view is one line: Clawd at half size, the meters on one row that never wraps, and the same keys as the cards'. The reset times show where they fit.
 
 ![Clawd in seven of his poses](docs/images/clawd.png)
 
@@ -177,7 +222,7 @@ In the desktop app, where `/plugin` does not run: click + next to the prompt box
 
 ## Updating
 
-When a newer version is out, a tab rises from the card's top-right edge with a sky-blue lamp, **Update** and the version, in every mode. Press it: the mod installs the new version and reloads into it. One session shows a toast the first time a version is found.
+When a newer version is out, a tab rises from the card's top-right edge with a sky-blue lamp, **Update** and the version, in every mode; in the compact view the same lamp and words stand before the keys. Press it: the mod installs the new version and reloads into it. One session shows a toast the first time a version is found.
 
 ![The Glass card's right end with the update tab: a lamp, Update, 0.2.0](docs/images/update.png)
 
@@ -225,12 +270,13 @@ A release is a `version` bump in `.claude-plugin/plugin.json` pushed to `main`, 
 
 ### Adding a mode
 
-A mode that draws the card is five things:
+A mode that draws the card is six things:
 
 - **Its drawing:** a file in `hooks/` beside `glass.ts`, `cluster.ts`, `tuner.ts` and the others, which turns the session's numbers into SVG. `hooks/card.ts` has the card's size and corners, and the frame of the card's two ends (`leftEnd`, `rightEnd`). `hooks/instruments.ts` has what VU, Nixie, Cockpit and Panel share.
 - **Its line in `CARDS`** in `hooks/register.tsx`, and its name and button glyph among the scenes there (`SCENES`, `SCENE_GLYPH`, `SCENE_NAME`).
+- **Its strip:** a `<mode>Strip` drawing in the same file, for the compact view, and its line in `STRIPS` in `hooks/register.tsx`. `hooks/strip.ts` gives it the meters and the session's numbers, lays them out (`row`, `lay`), and draws the frame, the folded project and update notice, and the key row's plate round it.
 - **Its look under the project tab** in `TAB_STYLE` in `hooks/tab.ts`: the edge's brightness and colour and the card's ground, so the tab reads as part of the card.
-- **Its pictures:** one line in `MODES` and its shots in `docs/pictures.ts`. `bun docs/pictures.ts` draws them into `docs/images/` with Google Chrome.
+- **Its pictures:** one line in `MODES`, one in `STRIPS`, and its shots in `docs/pictures.ts` (the strips' shot is made for every mode in `STRIPS`). `bun docs/pictures.ts` draws them into `docs/images/` with Google Chrome.
 - **Its section** in this file, under "What it shows".
 
 ## Credits

@@ -324,7 +324,7 @@ const INSET_RIGHT = CORNER + 10 + F
 /** The room inside the update tab at each end. */
 const UPDATE_PAD = 11
 /** The label's room: the word in bold and the version, at the band's 12 px, and a little over for the app's own face. */
-const labelWidth = (word: string, version: string) => (measure(`${word} `, true) + measure(version, false)) * 1.04 + 2
+export const labelWidth = (word: string, version: string) => (measure(`${word} `, true) + measure(version, false)) * 1.04 + 2
 const UPDATE_RUN_MS = 1_600
 const SPIN_MS = 1_000
 
@@ -348,6 +348,8 @@ export const projectRoom = (n: UsageBarNotice | null, cardWidth: number): number
   return EDGE_SIDE + updateLeft - TABS_APART - F - 2
 }
 
+/** What the update notice says to a screen reader. */
+export const updateAlt = (n: UsageBarNotice) => ALT[n.phase](n.version)
 /** The update tab's words: what its label says. */
 export const updateWords = (n: UsageBarNotice) => ({ word: WORD[n.phase], version: n.version, color: LAMP[n.phase] })
 

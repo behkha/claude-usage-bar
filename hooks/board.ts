@@ -17,6 +17,9 @@
 import { leftEnd, rightEnd } from './card'
 import type { Gauge } from './card'
 import { RAIL, clock, dollars, short } from './glass'
+import { T } from './instruments'
+import { num as figure, row } from './strip'
+import type { Item, Meter, StripDraw } from './strip'
 
 export type BoardInput = {
   /** CSS px drawn across, and the narrowest the card could be. */
@@ -243,4 +246,21 @@ export const boardAlt = (i: BoardInput) => groupsOf(i).map(g => `${g.head.toLowe
 export const boardLimitsAlt = (i: BoardInput) => {
   const said = limitRows(i).map(([name, g]) => `${name === '5H' ? '5-hour' : name === '7D' ? 'weekly' : `${name} weekly`} ${percent(g)}, ${STATUS[g.level][0].toLowerCase()}`)
   return said.length ? `Limits: ${said.join(', ')}` : 'Limits'
+}
+
+// ---------- the strip ----------
+
+/** The strip's flaps: one row of them, a little smaller than the plate's. */
+const STRIP_FLAP: Flap = { w: 12.5, h: 23, size: 15, split: 0.9 }
+
+/** The compact card: every figure stays on flaps, one row of them, each under its name. */
+export const boardStrip: StripDraw = (n, { W, H, ctl }) => {
+  const mid = H / 2
+  const cell = (head: string, text: string, ink = INK): Item => {
+    const hw = head.length * 6 + 6
+    return { w: hw + [...text].length * (STRIP_FLAP.w + PITCH) - PITCH, draw: x => T(x, mid + 3, head, { size: 8, weight: 600, spacing: 0.8, fill: '#a9a9ae' }) + flaps(x + hw, mid - STRIP_FLAP.h / 2, text, STRIP_FLAP, ink, null, null, 0).svg }
+  }
+  const meter = (m: Meter) => cell(m.key, `${figure(m).padStart(2, ' ')}%`, m.hot ? STATUS[m.v !== null && m.v >= 90 ? 'high' : 'ahead'][1] : INK)
+  const extra = ([k, v]: [string, string]) => cell(k, v)
+  return { body: row(n, 14, W - ctl - 12, meter, extra, 16), defs: FACE, ground: GROUND, edge: EDGE, ink: '#9a9a9a', rule: RULE }
 }

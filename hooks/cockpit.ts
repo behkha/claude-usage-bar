@@ -17,6 +17,8 @@
 import { CARD_HEIGHT, leftEnd, rightEnd } from './card'
 import type { Gauge } from './card'
 import { RAIL, short } from './glass'
+import { extras, lay, meters, num as figure } from './strip'
+import type { Item, Meter, StripDraw } from './strip'
 import type { InstrumentInput } from './instruments'
 import { MONO, T, cl, contextHot, contextOf, f, hot, limitsAlt, limitsOf, numbersAlt, pct, roomOf, stations } from './instruments'
 
@@ -160,4 +162,52 @@ export const cockpitLimitsAlt = (i: InstrumentInput) => {
   const c = caution(i)
   const third = limitsOf(i).slice(2)
   return [third.length ? limitsAlt(third) : null, c ? (c.word === 'CTX' ? 'Caution: context nearly full' : 'Caution: a limit is ahead of pace') : null].filter(Boolean).join('. ') || 'Limits'
+}
+
+// ---------- the strip ----------
+
+/** The compact card: the context tape turned on its side with its boxed value; each limit a bar with the range stripe and the magenta bug; the caution box at the end. */
+export const cockpitStrip: StripDraw = (n, { W, H, ctl }) => {
+  const mid = H / 2
+  const meter = (m: Meter): Item => {
+    if (m.kind === 'ctx') {
+      const tw = W < 420 ? 84 : 104
+      return {
+        w: 28 + tw,
+        draw: x => {
+          const tx = x + 28
+          const c = m.v ?? 0
+          const at = (v: number) => tx + tw / 2 + (v - c) * 2.4
+          let s = T(x, mid + 3, 'CTX', { size: 8, font: MONO, fill: CK.cyan, spacing: 0.5 })
+          s += `<clipPath id="ckt"><rect x="${tx}" y="${mid - 11.5}" width="${tw}" height="23" rx="2.5"/></clipPath><rect x="${tx}" y="${mid - 11.5}" width="${tw}" height="23" rx="2.5" fill="${CK.panel}" stroke="${CK.line}"/><g clip-path="url(#ckt)">`
+          if (m.v !== null)
+            for (let v = 0; v <= 100; v += 5) {
+              s += `<line x1="${f(at(v))}" y1="${mid + 11.5}" x2="${f(at(v))}" y2="${mid + (v % 10 ? 8 : 5.5)}" stroke="${v >= 90 ? CK.red : CK.white}" stroke-opacity=".8"/>`
+              if (v % 20 === 0 && Math.abs(at(v) - tx - tw / 2) > 26 && at(v) > tx + 7 && at(v) < tx + tw - 7) s += T(at(v), mid - 2.5, String(v), { size: 7.5, font: MONO, anchor: 'middle', fill: CK.white, opacity: 0.7 })
+            }
+          s += `</g><rect x="${tx + tw / 2 - 17}" y="${mid - 9}" width="34" height="18" rx="1.5" fill="#000" stroke="${m.hot ? CK.red : CK.white}" stroke-width="1.1"/>`
+          s += T(tx + tw / 2, mid + 4.4, m.v === null ? '––' : figure(m), { size: 12.5, font: MONO, weight: 600, anchor: 'middle', fill: m.hot ? CK.red : CK.white })
+          return s
+        },
+      }
+    }
+    const fill = m.v !== null && m.v >= 90 ? CK.red : m.hot ? CK.amber : CK.green
+    return {
+      w: 118,
+      draw: x =>
+        T(x, mid + 3, m.key, { size: 8, font: MONO, fill: CK.cyan, spacing: 0.5 }) +
+        `<rect x="${x + 22}" y="${mid - 4}" width="54" height="8" fill="${CK.panel}" stroke="${CK.line}"/><rect x="${x + 22}" y="${mid - 4}" width="${f(0.54 * (m.v ?? 0))}" height="8" fill="${fill}"/>` +
+        `<rect x="${f(x + 22 + 54 * 0.75)}" y="${mid + 5}" width="${f(54 * 0.15)}" height="1.6" fill="${CK.amber}"/><rect x="${f(x + 22 + 54 * 0.9)}" y="${mid + 5}" width="${f(54 * 0.1)}" height="1.6" fill="${CK.red}"/>` +
+        (m.pace !== null ? `<path d="M${f(x + 22 + 54 * cl(m.pace, 0, 1) - 3.5)} ${mid - 9.5}h7l-3.5 5z" fill="${CK.magenta}"/>` : '') +
+        `<rect x="${x + 82}" y="${mid - 8}" width="34" height="16" rx="1.5" fill="none" stroke="${CK.line}"/>` +
+        T(x + 99, mid + 4, `${figure(m)}%`, { size: 10.5, font: MONO, anchor: 'middle', fill: fill === CK.green ? CK.white : fill }),
+    }
+  }
+  const extra = ([, v]: [string, string]): Item => ({ w: v.length * 7.3, draw: x => T(x, mid + 4.2, v, { size: 12, font: MONO, fill: CK.white }) })
+  const ms = meters(n)
+  const warn = ms[0]!.hot ? { word: 'CTX', color: CK.red } : ms.some(m => m.hot) ? { word: 'LIMIT', color: CK.amber } : null
+  const bw = warn ? warn.word.length * 6.6 + 14 : 0
+  const end = W - ctl - 12 - bw
+  const box = warn ? `<rect x="${f(end)}" y="${mid - 9}" width="${f(bw)}" height="18" rx="2" fill="${warn.color}" fill-opacity=".14" stroke="${warn.color}" stroke-width="1.2"/>` + T(end + bw / 2, mid + 3.6, warn.word, { size: 9.5, font: MONO, weight: 700, anchor: 'middle', fill: warn.color }) : ''
+  return { body: lay(12, end - (warn ? 14 : 0), [...ms.map(meter), ...extras(n).map(extra)], 14) + box, ground: CK.ground, edge: CK.edge, ink: '#8f989f', rule: CK.rule }
 }
